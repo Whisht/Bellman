@@ -8,9 +8,14 @@
 #let accent = rgb("#1f4e79")
 #let accent-soft = accent.lighten(92%)
 #let accent-mid = accent.lighten(75%)
-#let muted = luma(110)
+#let muted = luma(100)
+#let ink-dark = luma(30)
+#let rule-light = luma(200)
+#let rule-table = luma(210)
+#let rule-dotted = luma(190)
+#let row-stripe = luma(250)
 
-// 公式局部高亮配色
+// 公式局部高亮与图节点配色
 #let hl-amber-fill = rgb("#fff4d6")
 #let hl-amber-stroke = rgb("#a05d14")
 #let hl-blue-fill = rgb("#e6f0fa")
@@ -19,6 +24,8 @@
 #let hl-green-stroke = rgb("#2b7952")
 #let warn-soft = rgb("#fff4e5")
 #let warn-stroke = rgb("#b25000")
+#let opt-fill = rgb("#fdf1dc")
+#let opt-stroke = rgb("#935b0b")
 
 #let serif-font = (
   (name: "New Computer Modern", covers: "latin-in-cjk"),
@@ -33,7 +40,6 @@
   "Noto Sans CJK SC",
   "PingFang SC",
 )
-#let mono-font = ("Menlo", "DejaVu Sans Mono", "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC")
 
 #let doc-title = "强化学习笔记"
 #let doc-subtitle = "贝尔曼期望方程与贝尔曼最优方程的完整推导"
@@ -43,18 +49,24 @@
   paper: "a4",
   margin: (x: 2.3cm, top: 2.8cm, bottom: 2.6cm),
   header: context {
-    if counter(page).get().first() > 1 {
+    let pg = here().page()
+    if pg > 1 {
       set text(size: 9pt, fill: muted, font: sans-font)
       grid(
         columns: (1fr, auto),
         doc-title + " · " + doc-subtitle,
         {
-          let hs = query(selector(heading.where(level: 1)).before(here()))
-          if hs.len() > 0 { hs.last().body }
+          let on-page = query(heading.where(level: 1)).filter(h => h.location().page() == pg)
+          if on-page.len() > 0 {
+            on-page.first().body
+          } else {
+            let hs = query(selector(heading.where(level: 1)).before(here()))
+            if hs.len() > 0 { hs.last().body }
+          }
         },
       )
       v(-0.4em)
-      line(length: 100%, stroke: 0.4pt + luma(200))
+      line(length: 100%, stroke: 0.4pt + rule-light)
     }
   },
   footer: context {
@@ -74,7 +86,7 @@
 #show link: set text(fill: accent)
 #show ref: set text(fill: accent)
 #show outline: it => {
-  show link: set text(fill: luma(30))
+  show link: set text(fill: ink-dark)
   it
 }
 
@@ -175,7 +187,11 @@
 }
 #show heading.where(level: 4): it => {
   set text(size: 10.5pt, fill: accent.darken(15%))
-  block(above: 1.15em, below: 0.55em, sticky: true)[#it.body]
+  block(above: 1.15em, below: 0.55em, sticky: true)[
+    #box(width: 4pt, height: 4pt, stroke: 0.9pt + accent, baseline: -1.5pt)
+    #h(0.4em)
+    #it.body
+  ]
 }
 
 // ---------- 图表与题注 ----------
@@ -184,14 +200,21 @@
   inset: (x: 8.5pt, y: 6.5pt),
   stroke: (x, y) => (
     top: if y == 0 { 1.2pt + accent } else if y == 1 { 0.6pt + accent } else { none },
-    bottom: 0.4pt + luma(210),
+    bottom: 0.4pt + rule-table,
   ),
-  fill: (_, y) => if y == 0 { accent-soft } else if calc.even(y) { luma(250) },
+  fill: (_, y) => if y == 0 { accent-soft } else if calc.even(y) { row-stripe },
 )
 #show table.cell.where(y: 0): strong
 #show table.cell.where(x: 0): set text(weight: "medium")
 #show table.cell: set par(justify: false, first-line-indent: 0pt, leading: 0.62em)
 #show table.cell: set text(size: 9.2pt)
+
+// 高密度对照表统一缩放样式（8.5pt，避免多处离散微调字号）
+#let compact-table(body) = {
+  show table.cell: set text(size: 8.5pt)
+  set table(inset: (x: 6pt, y: 5pt))
+  body
+}
 
 #show figure: set math.equation(numbering: none)
 #show figure: set block(above: 1.2em, below: 1.2em)
@@ -217,7 +240,7 @@
 // ---------- 分隔线 ----------
 #let divider() = {
   v(0.25em)
-  line(length: 100%, stroke: (paint: luma(190), thickness: 0.5pt, dash: "dotted"))
+  line(length: 100%, stroke: (paint: rule-dotted, thickness: 0.5pt, dash: "dotted"))
   v(0.25em)
 }
 
@@ -230,7 +253,7 @@
   #v(0.2em)
   #text(font: sans-font, size: 15pt, fill: accent)[#doc-subtitle]
   #v(0.6em)
-  #text(size: 9.5pt, fill: muted, font: sans-font)[Bellman Expectation & Optimality Equations]
+  #text(size: 9pt, fill: muted, font: sans-font)[Bellman Expectation & Optimality Equations]
   #v(0.5em)
   #line(length: 35%, stroke: 1.5pt + accent)
 ]
@@ -244,25 +267,25 @@
     node-inset: 7pt,
     node((0, 0), [$v_pi (s)$], shape: circle, fill: accent-soft),
     node((0, 1), [$q_pi (s, a)$], shape: circle, fill: accent-soft),
-    node((2, 0), [$v_* (s)$], shape: circle, fill: rgb("#fdf1dc"), stroke: 0.9pt + rgb("#b7791f")),
-    node((2, 1), [$q_* (s, a)$], shape: circle, fill: rgb("#fdf1dc"), stroke: 0.9pt + rgb("#b7791f")),
+    node((2, 0), [$v_* (s)$], shape: circle, fill: opt-fill, stroke: 0.9pt + opt-stroke),
+    node((2, 1), [$q_* (s, a)$], shape: circle, fill: opt-fill, stroke: 0.9pt + opt-stroke),
     // 贝尔曼期望方程
     edge((0, 0), (0, 1), "->", bend: 28deg, label-side: center, label: text(size: 7.5pt)[$v_pi -> q_pi$ \ @eq-bellman-exp-vq]),
     edge((0, 1), (0, 0), "->", bend: 28deg, label-side: center, label: text(size: 7.5pt)[$q_pi -> v_pi$ \ @eq-bellman-exp-qv]),
     edge((0, 0), (0, 0), "->", bend: 125deg, loop-angle: 180deg, label-side: center, label: text(size: 7.5pt)[$v_pi -> v_pi$ \ @eq-bellman-exp-vv]),
     edge((0, 1), (0, 1), "->", bend: 125deg, loop-angle: 180deg, label-side: center, label: text(size: 7.5pt)[$q_pi -> q_pi$ \ @eq-bellman-exp-qq]),
     // 贝尔曼最优方程
-    edge((2, 0), (2, 1), "->", bend: 28deg, stroke: 0.8pt + rgb("#b7791f"), label-side: center, label: text(size: 7.5pt)[$v_* -> q_*$ \ @eq-opt-cond-vq]),
-    edge((2, 1), (2, 0), "->", bend: 28deg, stroke: 0.8pt + rgb("#b7791f"), label-side: center, label: text(size: 7.5pt)[$q_* -> v_*$ \ @eq-opt-cond-qv]),
-    edge((2, 0), (2, 0), "->", bend: 125deg, loop-angle: 0deg, stroke: 0.8pt + rgb("#b7791f"), label-side: center, label: text(size: 7.5pt)[$v_* -> v_*$ \ @eq-opt-cond-vv]),
-    edge((2, 1), (2, 1), "->", bend: 125deg, loop-angle: 0deg, stroke: 0.8pt + rgb("#b7791f"), label-side: center, label: text(size: 7.5pt)[$q_* -> q_*$ \ @eq-opt-cond-qq]),
+    edge((2, 0), (2, 1), "->", bend: 28deg, stroke: 0.8pt + opt-stroke, label-side: center, label: text(size: 7.5pt)[$v_* -> q_*$ \ @eq-opt-cond-vq]),
+    edge((2, 1), (2, 0), "->", bend: 28deg, stroke: 0.8pt + opt-stroke, label-side: center, label: text(size: 7.5pt)[$q_* -> v_*$ \ @eq-opt-cond-qv]),
+    edge((2, 0), (2, 0), "->", bend: 125deg, loop-angle: 0deg, stroke: 0.8pt + opt-stroke, label-side: center, label: text(size: 7.5pt)[$v_* -> v_*$ \ @eq-opt-cond-vv]),
+    edge((2, 1), (2, 1), "->", bend: 125deg, loop-angle: 0deg, stroke: 0.8pt + opt-stroke, label-side: center, label: text(size: 7.5pt)[$q_* -> q_*$ \ @eq-opt-cond-qq]),
     // 期望 -> 最优
     edge((0, 0), (2, 0), "<->", stroke: (dash: "dashed", paint: muted, thickness: 0.8pt), label-side: center, label: text(size: 7.5pt)[$sum_a pi(a divides s) arrow.l.r max_a$]),
     edge((0, 1), (2, 1), "<->", stroke: (dash: "dashed", paint: muted, thickness: 0.8pt), label-side: center, label: text(size: 7.5pt)[$sum_(a') pi(a' divides s') arrow.l.r max_(a')$]),
     node(enclose: ((0, 0), (0, 1)), stroke: (dash: "dotted", paint: accent), inset: 38pt, corner-radius: 6pt, snap: -1),
-    node((0, -0.62), text(size: 9pt, fill: accent)[*贝尔曼期望方程*（4 个）], stroke: none),
-    node(enclose: ((2, 0), (2, 1)), stroke: (dash: "dotted", paint: rgb("#b7791f")), inset: 38pt, corner-radius: 6pt, snap: -1),
-    node((2, -0.62), text(size: 9pt, fill: rgb("#b7791f"))[*贝尔曼最优方程*（4 个）], stroke: none),
+    node((0, -0.62), box(fill: white, inset: (x: 4pt, y: 1pt), text(size: 9pt, fill: accent)[*贝尔曼期望方程*（4 个）]), stroke: none, inset: 0pt),
+    node(enclose: ((2, 0), (2, 1)), stroke: (dash: "dotted", paint: opt-stroke), inset: 38pt, corner-radius: 6pt, snap: -1),
+    node((2, -0.62), box(fill: white, inset: (x: 4pt, y: 1pt), text(size: 9pt, fill: opt-stroke)[*贝尔曼最优方程*（4 个）]), stroke: none, inset: 0pt),
   ),
   caption: [8 个方程的转换关系总览：左侧为 4 个贝尔曼期望方程，右侧为 4 个贝尔曼最优方程；每条边标注推导方向与公式编号，虚线表示由策略加权 $sum_a pi$ 替换为贪心 $max_a$ 的对应关系],
 ) <fig-eight-equations>
@@ -270,15 +293,19 @@
 #v(0.5em)
 
 #show outline.entry.where(level: 1): it => {
-  v(0.5em, weak: true)
+  v(0.45em, weak: true)
   set text(font: sans-font, weight: "bold")
   it
 }
 #pagebreak()
 
 #text(font: sans-font, size: 16pt, weight: "bold", fill: accent.darken(25%))[目录]
-#v(0.3em)
-#outline(title: none, depth: 2, indent: 1.5em)
+#v(0.4em)
+#{
+  set text(size: 9.2pt)
+  set par(leading: 0.72em)
+  outline(title: none, depth: 2, indent: 1.5em)
+}
 
 #pagebreak()
 
@@ -289,7 +316,7 @@
 
 在强化学习经典文献（如 Sutton & Barto《强化学习：导论》）中，贝尔曼方程通常以两种等价的数学形式出现：一是以条件期望表征的#strong[紧凑形式]（基于全期望公式与塔性质），二是以状态转移概率与策略分布显式求和表征的#strong[展开形式]（基于全概率公式与链式法则）。本笔记严格区分并打通这两条推导路径，按“先单步桥接（$v arrow.r q$、$q arrow.r v$）、后复合自递推（$v arrow.r v$、$q arrow.r q$）”的统一逻辑组织方程推导（#link(<sec-mdp>)[第 1]--#link(<sec-bellman-opt>)[5 章]），核心对照见 @tab-overview；进而从#strong[期望值与不动点估计理论]出发，系统阐述基于压缩映射不动点迭代的动态规划（含值迭代）、基于大数定律的蒙特卡洛估计以及基于 Robbins-Monro 随机近似理论的时序差分（TD）估计方法，给出状态价值与动作价值估计算法结合贝尔曼期望/最优方程导出强化学习算法体系的关联谱系（#link(<sec-value-estimation>)[第 6 章]）；最后阐述不以贝尔曼不动点方程为直接求解对象的#strong[策略梯度范式]——将策略显式参数化并直接对期望回报性能目标求导，同时厘清贝尔曼方程在该范式中作为优势函数定义、Critic 辅助价值估计以及软贝尔曼不动点特例的理论边界（#link(<sec-policy-gradient>)[第 7]--#link(<sec-algo-selection>)[8 章]）。
 
-为突出公式中的核心结构，全文采用三色标记高亮关键数学项：$mhl(pi(a divides s) \/ max_a)$（琥珀色）标记#strong[策略层算子或核心变换]，$mhlb(S_(t+1) \/ p(g divides s'))$（浅蓝色）标记#strong[新引入的条件变量或马尔可夫条件独立化简项]，$mhlg(v_pi (S_(t+1)) \/ q_star (s', a'))$（浅绿色）标记#strong[后继时刻的价值递推项]。
+为突出公式中的核心结构，全文采用三色标记高亮关键数学项：$mhl(pi(a divides s) \/ max_a \/ alpha)$（琥珀色）在第 1--5 章标记#strong[策略层算子或核心变换]，在第 6--7 章扩展标记#strong[即时奖励、步长、重要性权重与熵正则项]；$mhlb(S_(t+1) \/ p(g divides s'))$（浅蓝色）标记#strong[新引入的条件变量、马尔可夫条件独立化简、状态分布或梯度/截断项]；$mhlg(v_pi (S_(t+1)) \/ q_star (s', a') \/ G_t)$（浅绿色）标记#strong[后继价值递推项、回报目标或优势估计量]。
 
 #figure(
   caption: [贝尔曼期望方程与贝尔曼最优方程的总体对照（以状态价值自递推 $v arrow.r v$ 为例）],
@@ -543,7 +570,8 @@ $
 <sec-markov-lemma3>
 - #strong[P14（马尔可夫性，Markov Property）]：MDP 的定义性假设是“给定当前状态与动作后，未来与历史条件独立”，即下一时刻状态与奖励的分布仅取决于当前状态 $S_t$ 和动作 $A_t$，而与更早的历史轨迹无关：
   $
-    Pr(S_(t + 1) = s', R_(t + 1) = r divides S_t, A_t, S_(t - 1), A_(t - 1), dots.h, S_0, A_0) = #mhlb($Pr(S_(t + 1) = s', R_(t + 1) = r divides S_t, A_t)$) .
+    Pr(S_(t + 1) = s', R_(t + 1) = r & divides S_t, A_t, S_(t - 1), A_(t - 1), dots.h, S_0, A_0) \
+      & = #mhlb($Pr(S_(t + 1) = s', R_(t + 1) = r divides S_t, A_t)$) .
   $ <eq-p14-markov>
   由此可知，在固定平稳策略 $pi$ 下，一旦给定了下一时刻状态 $S_(t + 1) = s'$，从时刻 $t + 1$ 开始的未来轨迹（包括未来回报 $G_(t + 1)$）就只由 $s'$ 与策略 $pi$ 决定，与时刻 $t$ 的状态 $S_t$、动作 $A_t$ 及即时奖励 $R_(t + 1)$ 条件独立，即：
   $ #mhlb($G_(t + 1) perp (S_t, A_t, R_(t + 1)) divides S_(t + 1)$) . $ <eq-markov-indep>
@@ -588,13 +616,13 @@ $
     columns: (auto, 1fr),
     table.header([递推关系], [贝尔曼期望方程（条件期望形式）]),
     table.hline(),
-    [$v_pi arrow.r q_pi$ \ #text(size: 8.2pt, fill: muted)[策略层单步转换]],
+    [$v_pi arrow.r q_pi$ \ #text(size: 8.5pt, fill: muted)[策略层单步转换]],
     [$ v_pi (s) = #mhl($bb(E)_(A_t tilde.op pi(dot.op divides s))$) [#mhlg($q_pi (s, A_t)$)] $],
-    [$q_pi arrow.r v_pi$ \ #text(size: 8.2pt, fill: muted)[环境层单步转换]],
+    [$q_pi arrow.r v_pi$ \ #text(size: 8.5pt, fill: muted)[环境层单步转换]],
     [$ q_pi (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma thin #mhlg($v_pi (S_(t + 1))$) divides S_t = s, A_t = a] $],
-    [$v_pi arrow.r v_pi$ \ #text(size: 8.2pt, fill: muted)[两层复合自递推]],
+    [$v_pi arrow.r v_pi$ \ #text(size: 8.5pt, fill: muted)[两层复合自递推]],
     [$ v_pi (s) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma thin #mhlg($v_pi (S_(t + 1))$) divides S_t = s] $],
-    [$q_pi arrow.r q_pi$ \ #text(size: 8.2pt, fill: muted)[两层复合自递推]],
+    [$q_pi arrow.r q_pi$ \ #text(size: 8.5pt, fill: muted)[两层复合自递推]],
     [$ q_pi (s, a) = bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [R_(t + 1) + gamma thin #mhlg($q_pi (S_(t + 1), A_(t + 1))$) divides S_t = s, A_t = a] $],
   ),
 ) <tab-bellman-exp-cond>
@@ -706,9 +734,9 @@ $ <eq-qq-reward-convention>
 
 #figure(
   {
-    // 边标签统一降到 Diagram Label 层级（7.6pt），节点文字保持正文层级，
+    // 边标签统一降到 Diagram Label 层级（7.5pt），节点文字保持正文层级，
     // 使整幅图的横向尺寸由节点行（109mm + 3×17mm = 160mm）决定而不被长标签撑宽。
-    let lb(body) = text(size: 7.6pt, body)
+    let lb(body) = text(size: 7.5pt, body)
     diagram(
       spacing: (17mm, 12mm),
       node-stroke: 0.9pt + accent,
@@ -928,17 +956,17 @@ $ <eq-exp-explicit-qq>
       edge((0, 0), (1, 0), "->", [$pi(a divides s)$], label-side: left, label-sep: 4pt),
       node((1, 0), [$A_t = a$], corner-radius: 10pt, inset: 6pt, fill: white),
       edge((1, 0), (2, 0), "->", [$p(s', r divides s, a)$], label-side: left, label-sep: 4pt),
-      node((2, 0), [*$S_(t+1) = s'$* \ （已给定）], corner-radius: 4pt, fill: accent-mid, stroke: 1.3pt + accent, inset: 5pt),
+      node((2, 0), [*$S_(t+1) = s'$* \ （已给定）], corner-radius: 4pt, fill: accent-mid, stroke: 1.2pt + accent, inset: 5pt),
       edge((2, 0), (3, 0), "->", [$p(g divides s')$], label-side: left, label-sep: 4pt),
       node((3, 0), [$G_(t+1) = g$], corner-radius: 10pt, inset: 6pt, fill: accent-soft),
-      edge((0, 0), (3, 0), "-->", bend: 32deg, stroke: (paint: luma(130), thickness: 0.7pt, dash: "dashed")),
+      edge((0, 0), (3, 0), "-->", bend: 32deg, stroke: (paint: muted, thickness: 0.8pt, dash: "dashed")),
     ),
     text(size: 9pt)[*情形 2：未知 $S_(t+1)$*：$p(g divides s) eq.not p(g)$，需对所有 $s'$ 求和],
     diagram(
       spacing: (30mm, 8mm),
       node-stroke: 0.8pt + accent,
       edge-stroke: 0.8pt + accent,
-      node((0, 0), [*$S_t = s$* \ （已给定）], corner-radius: 4pt, fill: accent-mid, stroke: 1.3pt + accent, inset: 5pt),
+      node((0, 0), [*$S_t = s$* \ （已给定）], corner-radius: 4pt, fill: accent-mid, stroke: 1.2pt + accent, inset: 5pt),
       edge((0, 0), (1.5, 0), "->", [转移分布 $p(s' divides s)$], label-side: left, label-sep: 4pt),
       node((1.5, 0), [$S_(t+1)$ \ （未给定，遍历 $s'$）], corner-radius: 4pt, fill: warn-soft, stroke: 0.9pt + warn-stroke, inset: 5pt),
       edge((1.5, 0), (3, 0), "->", [后继分布 $p(g divides s')$], label-side: left, label-sep: 4pt),
@@ -997,13 +1025,13 @@ $ <eq-opt-def>
     columns: (auto, 1fr),
     table.header([递推关系], [贝尔曼最优方程（条件期望形式）]),
     table.hline(),
-    [$v_star arrow.r q_star$ \ #text(size: 8.2pt, fill: muted)[策略层单步贪心]],
+    [$v_star arrow.r q_star$ \ #text(size: 8.5pt, fill: muted)[策略层单步贪心]],
     [$ v_star (s) = #mhl($max_(a in cal(A))$) #mhlg($q_star (s, a)$) $],
-    [$q_star arrow.r v_star$ \ #text(size: 8.2pt, fill: muted)[环境层单步转换]],
+    [$q_star arrow.r v_star$ \ #text(size: 8.5pt, fill: muted)[环境层单步转换]],
     [$ q_star (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] $],
-    [$v_star arrow.r v_star$ \ #text(size: 8.2pt, fill: muted)[两层复合自递推]],
+    [$v_star arrow.r v_star$ \ #text(size: 8.5pt, fill: muted)[两层复合自递推]],
     [$ v_star (s) = #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] $],
-    [$q_star arrow.r q_star$ \ #text(size: 8.2pt, fill: muted)[两层复合自递推]],
+    [$q_star arrow.r q_star$ \ #text(size: 8.5pt, fill: muted)[两层复合自递推]],
     [$ q_star (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) thin divides thin S_t = s, A_t = a] $],
   ),
 ) <tab-bellman-opt-cond>
@@ -1032,7 +1060,7 @@ $ <eq-opt-def>
     node((3.0, 0), [$v_star (s)$], radius: 13pt, fill: white),
     edge((3.0, 0), (2.5, 1), "->", [$a_1$], label-side: right),
     edge((3.0, 0), (3.5, 1), "->", [$a_2$], label-side: left),
-    edge((2.65, 0.7), (3.35, 0.7), "-", [$max_a$], bend: 18deg, label-side: center, stroke: 1pt + warn-stroke),
+    edge((2.65, 0.7), (3.35, 0.7), "-", [$max_a$], bend: 18deg, label-side: center, stroke: 0.9pt + warn-stroke),
     node((2.5, 1), text(fill: white, size: 7.5pt)[$q_star$], radius: 8.5pt, fill: accent),
     node((3.5, 1), text(fill: white, size: 7.5pt)[$q_star$], radius: 8.5pt, fill: accent),
     edge((2.5, 1), (2.2, 2), "->", [$p$], label-side: right),
@@ -1220,19 +1248,19 @@ $ <eq-ch6-fixed-point-shell>
   {
     set par(justify: false)
     diagram(
-      spacing: (6mm, 7mm),
-      node-stroke: 0.75pt + accent,
-      edge-stroke: 0.7pt + accent,
-      node-inset: 4.5pt,
+      spacing: (4.5mm, 8mm),
+      node-stroke: 0.8pt + accent,
+      edge-stroke: 0.8pt + accent,
+      node-inset: 4pt,
       node-corner-radius: 3pt,
-      node((1, 0), text(size: 7.8pt)[*统一骨架：不动点迭代* \ $x_(k+1) = cal(T) x_k$ \ 核心问题：如何计算或估计内含的条件期望 $bb(E)[dot.op divides dot.op]$], fill: accent-soft, width: 62mm),
-      node((0, 1), text(size: 7.6pt)[*路线一：精确期望 + 自举* \ （6.2 节）目标 $= cal(T) x_k$ 显式求和 \ 模型已知 $p(s', r divides s, a)$ \ 动态规划（DP）], stroke: 0.85pt + hl-blue-stroke, fill: hl-blue-fill, width: 44mm),
-      node((1, 1), text(size: 7.6pt)[*路线二：采样 + 不自举* \ （6.3 节）目标 $= G_t$，采样至终止 \ 模型未知，直接依价值定义估计 \ 蒙特卡洛（MC）], stroke: 0.85pt + warn-stroke, fill: warn-soft, width: 44mm),
-      node((2, 1), text(size: 7.6pt)[*路线三：采样 + 自举* \ （6.5 节）目标 $= R_(t+1) + gamma V(S_(t+1))$ \ 模型未知，以当前估计替代后继真值 \ 时序差分（TD）], stroke: 0.85pt + hl-green-stroke, fill: hl-green-fill, width: 44mm),
-      node((1, 2), text(size: 7.4pt)[*三项核心扩展机制*：分布偏移修正、最优控制与多步方差控制 \ 6.4 重要性采样 · 6.6 动作价值与无模型控制 · 6.7 离轨多步方差控制], stroke: (dash: "dashed", paint: muted, thickness: 0.6pt), width: 64mm),
-      edge((1, 0), (0, 1), "->", text(size: 6.8pt)[模型已知 \ 自举], label-side: right),
-      edge((1, 0), (1, 1), "->", text(size: 6.8pt)[模型未知 \ 不自举], label-side: right),
-      edge((1, 0), (2, 1), "->", text(size: 6.8pt)[模型未知 \ 自举], label-side: left),
+      node((1, 0), text(size: 7.5pt)[*统一骨架：不动点迭代* \ $x_(k+1) = cal(T) x_k$ \ 核心问题：如何计算或估计条件期望 #box[$bb(E)[dot.op divides dot.op]$]], fill: accent-soft, width: 62mm),
+      node((0, 1), text(size: 7.5pt)[*路线一：精确期望 + 自举* \ （6.2 节）目标 $= cal(T) x_k$ 显式求和 \ 模型已知 $p(s', r divides s, a)$ \ 动态规划（DP）], stroke: 0.9pt + hl-blue-stroke, fill: hl-blue-fill, width: 42mm),
+      node((1, 1), text(size: 7.5pt)[*路线二：采样 + 不自举* \ （6.3 节）目标 $= G_t$，采样至终止 \ 模型未知，直接依价值定义估计 \ 蒙特卡洛（MC）], stroke: 0.9pt + warn-stroke, fill: warn-soft, width: 42mm),
+      node((2, 1), text(size: 7.5pt)[*路线三：采样 + 自举* \ （6.5 节）目标 $= R_(t+1) + gamma V(S_(t+1))$ \ 模型未知，以当前估计 \ 替代后继真值 · 时序差分（TD）], stroke: 0.9pt + hl-green-stroke, fill: hl-green-fill, width: 42mm),
+      node((1, 2), text(size: 7.5pt)[*三项核心扩展机制*：分布偏移修正、最优控制与多步方差控制 \ 6.4 重要性采样 · 6.6 动作价值与无模型控制 · 6.7 离轨多步方差控制], stroke: (dash: "dashed", paint: muted, thickness: 0.6pt), width: 66mm),
+      edge((1, 0), (0, 1), "->", text(size: 7.5pt)[模型已知 \ 自举], label-side: right),
+      edge((1, 0), (1, 1), "->", text(size: 7.5pt)[模型未知 \ 不自举], label-side: right),
+      edge((1, 0), (2, 1), "->", text(size: 7.5pt)[模型未知 \ 自举], label-side: left),
       edge((1, 1), (1, 2), "->", stroke: (dash: "dashed", paint: muted, thickness: 0.6pt)),
     )
   },
@@ -1258,7 +1286,7 @@ $ <eq-ch6-update-shell>
 
 #figure(
   caption: [三条基本估计路线在核心设计维度上的特征对比。三者共享通用更新形式 @eq-ch6-update-shell，核心区别在于目标值 $y_k$ 的构造方式、是否自举及所依托的收敛理论],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (26mm, 1fr, 1fr, 1fr),
     align: (left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([设计维度], [路线一：动态规划（DP）], [路线二：蒙特卡洛（MC）], [路线三：时序差分（TD）]),
@@ -1474,12 +1502,10 @@ $
 
 #figure(
   caption: [蒙特卡洛均值近似的三个可变维度与本节演进路线],
-  {
-    show table.cell: set text(size: 8.6pt)
+  compact-table({
     set list(indent: 0pt, body-indent: 0.45em, spacing: 0.35em)
     table(
       columns: (29mm, 45mm, 1fr, 31mm),
-      inset: (x: 5.5pt, y: 5pt),
       align: (x, y) => if y == 0 or x == 0 { center + horizon } else { left + horizon },
       table.header([可变维度], [具体可选项], [对应的近似效果与衍生算法], [对应小节]),
       table.hline(),
@@ -1518,7 +1544,7 @@ $
       ],
       [#link(<sec-mc-sample-efficiency>)[优化一：样本利用率] \ #link(<sec-mc-action-value>)[优化二：样本覆盖]],
     )
-  },
+  }),
 ) <tab-mc-roadmap>
 
 === 基线：MC Basic（最朴素的轨迹均值近似）
@@ -1599,11 +1625,9 @@ $
 
 #figure(
   caption: [状态价值与动作价值的蒙特卡洛估计全方位对比],
-  {
-    show table.cell: set text(size: 8.8pt)
+  compact-table(
     table(
       columns: (31mm, 1fr, 1fr),
-      inset: (x: 6pt, y: 5pt),
       align: (x, y) => if y == 0 or x == 0 { center + horizon } else { left + horizon },
       table.header([对比维度], [状态价值 MC 估计（$v_pi (s)$）], [动作价值 MC 估计（$q_pi (s, a)$）]),
       table.hline(),
@@ -1617,7 +1641,7 @@ $
       [无模型策略控制], [不支持（需环境模型 $p$ 做一步向前看）], [直接支持（逐状态取 $arg max_a Q(s, a)$）],
       [表格存储开销], [$O(|cal(S)|)$], [$O(|cal(S)| times |cal(A)|)$],
     )
-  },
+  ),
 ) <tab-mc-vq-comparison>
 
 === 平均方式：批量平均、增量更新与常步长指数加权
@@ -1651,11 +1675,9 @@ $
 
 #figure(
   caption: [蒙特卡洛期望估计的三种平均与更新方式对比],
-  {
-    show table.cell: set text(size: 8.4pt)
+  compact-table(
     table(
       columns: (24mm, 40mm, 15mm, 24mm, 26mm, 1fr),
-      inset: (x: 5pt, y: 5pt),
       align: (x, y) => if y == 0 or x == 0 or x == 2 or x == 3 { center + horizon } else { left + horizon },
       table.header([平均方式], [更新公式], [单表项 \ 空间], [等价于 \ 算术平均], [RM 收敛条件], [适用场景]),
       table.hline(),
@@ -1678,7 +1700,7 @@ $
       [$sum alpha = oo$ ✓ \ $sum alpha^2 = oo$ ✗],
       [策略不断变化的控制过程、非平稳环境追踪],
     )
-  },
+  ),
 ) <tab-mc-averaging-methods>
 
 增量更新（@eq-mc-incremental-1n 与 @eq-mc-constant-alpha）无需等待批量样本集齐，每观测到一个回报即可原地更新估值，这为下一小节的“逐幕在线更新”以及离轨学习中的“加权重要性采样增量算法”奠定了基础。
@@ -1705,7 +1727,7 @@ $
 
 #figure(
   caption: [首次访问型 MC（First-Visit）与每次访问型 MC（Every-Visit）的对比],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (26mm, 1fr, 1fr),
     align: (left + horizon, left + horizon, left + horizon),
     table.header([对比维度], [首次访问型 MC（First-Visit MC）], [每次访问型 MC（Every-Visit MC）]),
@@ -1730,7 +1752,7 @@ $
 
 #figure(
   caption: [蒙特卡洛方法提高样本利用率的五种递进手段（以 MC Basic 为参照基线）],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (28mm, 44mm, 1fr, 34mm),
     align: (left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([优化手段], [相比基线额外复用的信息], [核心收益与付出的统计/工程代价], [代表算法]),
@@ -1792,7 +1814,7 @@ $
 
 #figure(
   caption: [同轨蒙特卡洛控制的三种探索覆盖机制对比],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (32mm, 38mm, 34mm, 36mm, 1fr),
     align: (left + horizon, left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([探索机制], [覆盖率来源], [对环境/交互的要求], [理论收敛极限], [工程适用性与局限]),
@@ -1867,7 +1889,7 @@ $ <eq-mc-ois-wis>
 
 #figure(
   caption: [普通重要性采样（OIS）与加权重要性采样（WIS）的统计特性对比],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (28mm, 1fr, 1fr),
     align: (left + horizon, left + horizon, left + horizon),
     table.header([对比维度], [普通重要性采样（OIS）], [加权重要性采样（WIS）]),
@@ -1907,9 +1929,8 @@ $ <eq-mc-ois-wis>
 
 #figure(
   caption: [蒙特卡洛价值估计与控制算法谱系总览（方法 $times$ 均值近似选择维度）],
-  text(size: 8pt, table(
+  compact-table(table(
     columns: (24mm, 12mm, 21mm, 21mm, 23mm, 24mm, 1fr),
-    inset: (x: 6.5pt, y: 4pt),
     align: (left + horizon, center + horizon, left + horizon, left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([算法名称], [对象], [样本利用方式], [平均/更新方式], [探索覆盖机制], [数据来源与修正], [核心定位与收敛结论]),
     table.hline(),
@@ -2109,7 +2130,8 @@ $ <eq-mc-ois-wis>
    $ <eq-maximization-bias>
    即“#strong[最大值的期望不小于期望的最大值]”，导致 Q-Learning 系统性地高估（Overestimate）动作价值。#strong[Double Q-Learning]（Hasselt, 2010）通过维护两份相互独立的价值估计器 $Q_1, Q_2$ 来解耦“动作选择”与“价值评估”（每步以 $0.5$ 概率随机选择其一进行更新，如用 $Q_1$ 选出贪心动作 $a^star = arg max_(a') Q_1(S_(t + 1), a')$，再用另一份估计器 $Q_2$ 评估该动作的价值）：
    $
-     Q_1 (S_t, A_t) arrow.l Q_1 (S_t, A_t) + alpha [R_(t + 1) + gamma #mhlg($Q_2 (S_(t + 1), #mhl($arg max_(a') Q_1 (S_(t + 1), a')$))$) - Q_1 (S_t, A_t)] ,
+     Q_1 (S_t, A_t) & arrow.l Q_1 (S_t, A_t) \
+       & quad + alpha [R_(t + 1) + gamma #mhlg($Q_2 (S_(t + 1), #mhl($arg max_(a') Q_1 (S_(t + 1), a')$))$) - Q_1 (S_t, A_t)] ,
    $ <eq-double-q-learning>
    另一半步骤则对称地交换 $Q_1, Q_2$ 的角色。若 $Q_2$ 无偏且其评估误差与 $Q_1$ 的选择误差条件独立，则 $bb(E)[Q_2 (s', a^star)] = q_star (s', a^star) lt.eq max_(a') q_star (s', a')$，从而消除正向最大化偏差（可能表现为轻微低估）。深度强化学习中的 Double DQN 与 TD3 的截断双评论家（Clipped Double-Q）均沿用了这一去偏机制。
    - #strong[方法动机与核心机制]：克服 @eq-td-control 因复用同一带噪估计器同时执行动作最大化选择与价值评估所导致的 Jensen 不等式正向偏差（@eq-maximization-bias），通过双估计器交叉评估实现统计解耦。
@@ -2144,15 +2166,18 @@ $ <eq-mc-ois-wis>
 2. #strong[Retrace($lambda$) 算法（截断多步回溯系数，严格保持不动点 $q_pi$ 不变）]：
    为在截断似然比以控制方差的同时消除渐近偏差，Munos et al. (2016) 提出了基于动作价值的离轨多步估计算法 #strong[Retrace($lambda$)]。其核心思想是将多步更新写成沿轨迹对#strong[动作价值在目标策略期望下的单步 TD 误差]的加权累加：
    $
-     Q^upright("Retrace") (S_t, A_t) eq.dot Q(S_t, A_t) + sum_(k = t)^(T - 1) gamma^(k - t) (#mhl($product_(j = t + 1)^k bar(c)_j$)) #mhlg($delta_k^Q$), #h(1.5em) bar(c)_j = lambda min(bar(c), frac(pi(A_j divides S_j), b(A_j divides S_j))) ,
+     Q^upright("Retrace") (S_t, A_t) & eq.dot Q(S_t, A_t) + sum_(k = t)^(T - 1) gamma^(k - t) (#mhl($product_(j = t + 1)^k bar(c)_j$)) #mhlg($delta_k^Q$), \
+     bar(c)_j & = lambda min(bar(c), frac(pi(A_j divides S_j), b(A_j divides S_j))) ,
    $ <eq-retrace>
    （注：文献中常取 $bar(c) = 1$ 并把 $lambda$ 并入迹系数或写为 $lambda^((k - t)) product_(j = t + 1)^k min(bar(c), frac(pi(A_j divides S_j), b(A_j divides S_j)))$，二者仅差记号写法。）其中#strong[动作价值的单步期望 TD 误差 $delta_k^Q$] 定义为（对比状态价值的一步 TD 误差 @eq-td-target-error）：
    $
-     delta_k^Q eq.dot R_(k + 1) + gamma #mhlb($bb(E)_(A' tilde.op pi(dot.op divides S_(k + 1))) [Q(S_(k + 1), A')]$) - Q(S_k, A_k) = R_(k + 1) + gamma sum_(a' in cal(A)) pi(a' divides S_(k + 1)) Q(S_(k + 1), a') - Q(S_k, A_k) .
+     delta_k^Q & eq.dot R_(k + 1) + gamma #mhlb($bb(E)_(A' tilde.op pi(dot.op divides S_(k + 1))) [Q(S_(k + 1), A')]$) - Q(S_k, A_k) \
+     & = R_(k + 1) + gamma sum_(a' in cal(A)) pi(a' divides S_(k + 1)) Q(S_(k + 1), a') - Q(S_k, A_k) .
    $ <eq-retrace-td-error>
    #strong[不动点不变性定理（Munos et al., 2016, Theorem 1）]：与直接对回报截断不同，Retrace($lambda$) 算子的唯一不动点#strong[严格保持为目标策略的真实动作价值 $q_pi$，不因截断阈值 $bar(c)$ 而发生偏移]！其数学机理在于：当 $Q = q_pi$ 时，由动作价值贝尔曼期望方程（@eq-exp-explicit-qq），对轨迹上任意时刻的状态-动作对 $(S_k, A_k)$，单步期望 TD 误差的条件期望均精确为零：
    $
-     bb(E)_b [delta_k^Q divides S_k, A_k] = bb(E)_p [R_(k + 1) + gamma sum_(a') pi(a' divides S_(k + 1)) q_pi (S_(k + 1), a') divides S_k, A_k] - q_pi (S_k, A_k) = 0 .
+     bb(E)_b [delta_k^Q divides S_k, A_k] & = bb(E)_p [R_(k + 1) + gamma sum_(a') pi(a' divides S_(k + 1)) q_pi (S_(k + 1), a') divides S_k, A_k] - q_pi (S_k, A_k) \
+     & = 0 .
    $
    由于在时刻 $k$ 之前决定的非负截断迹系数 $product_(j = t + 1)^k bar(c)_j$ 关于给定 $(S_k, A_k)$ 后的环境一步转移 $(R_(k + 1), S_(k + 1))$ 是条件已知的常数，由全期望公式（#link(<lem-2>)[引理 2]）与条件已知量提取性质（P9），@eq-retrace 中求和号的每一项在 $Q = q_pi$ 处的期望均恒等于零，故 $bb(E)_b [Q^upright("Retrace")(s, a)] = q_pi (s, a)$。不仅如此，当取 $bar(c) lt.eq 1$ 时，对任意行为策略 $b$ 与目标策略 $pi$，Retrace 算子在最大模范数下恒为压缩映射（无发散风险）。在此机制下，截断系数 $bar(c)_j$ 仅起到#strong[自适应调节有效多步自举视野]的作用：当 $pi$ 与 $b$ 接近时保留长视野多步回溯以加速收敛；当 $pi$ 与 $b$ 偏离较大时自动衰减后续项权重、平滑退化向单步 Expected SARSA，从而在不改变不动点 $q_pi$ 的前提下实现方差有界。
 
@@ -2191,13 +2216,13 @@ $ <eq-mc-ois-wis>
       node-stroke: 0.8pt + accent,
       edge-stroke: 0.8pt + accent,
       node((1.5, 0), [$V(S_t)$], radius: 15pt, fill: accent-soft),
-      node((0.5, 1), text(fill: white, size: 7pt)[$a_1$], radius: 7.5pt, fill: accent),
-      node((2.5, 1), text(fill: white, size: 7pt)[$a_2$], radius: 7.5pt, fill: accent),
-      edge((1.5, 0), (0.5, 1), "->", text(size: 7pt)[$pi$], label-side: right),
-      edge((1.5, 0), (2.5, 1), "->", text(size: 7pt)[$pi$], label-side: left),
+      node((0.5, 1), text(fill: white, size: 7.5pt)[$a_1$], radius: 7.5pt, fill: accent),
+      node((2.5, 1), text(fill: white, size: 7.5pt)[$a_2$], radius: 7.5pt, fill: accent),
+      edge((1.5, 0), (0.5, 1), "->", text(size: 7.5pt)[$pi$], label-side: right),
+      edge((1.5, 0), (2.5, 1), "->", text(size: 7.5pt)[$pi$], label-side: left),
       ..((0, 1, 0), (1, 1, 1), (2, 2, 0), (3, 2, 1)).map(((x, i, side)) => (
         node((x, 2), [$s'_#(x + 1)$], radius: 8.5pt, fill: hl-green-fill, stroke: 0.8pt + hl-green-stroke),
-        edge((if i == 1 { 0.5 } else { 2.5 }, 1), (x, 2), "->", text(size: 7pt)[$p$], label-side: if side == 0 { right } else { left }),
+        edge((if i == 1 { 0.5 } else { 2.5 }, 1), (x, 2), "->", text(size: 7.5pt)[$p$], label-side: if side == 0 { right } else { left }),
       )).flatten(),
     ),
     diagram(
@@ -2205,22 +2230,22 @@ $ <eq-mc-ois-wis>
       node-stroke: 0.8pt + warn-stroke,
       edge-stroke: 1.2pt + warn-stroke,
       node((0, 0), [$V(S_t)$], radius: 15pt, fill: accent-soft, stroke: 0.8pt + accent),
-      node((0, 1), text(fill: white, size: 7pt)[$A_t$], radius: 7.5pt, fill: warn-stroke),
-      node((0, 2), text(size: 8pt)[$S_(t+1)$], radius: 11pt, fill: white),
+      node((0, 1), text(fill: white, size: 7.5pt)[$A_t$], radius: 7.5pt, fill: warn-stroke),
+      node((0, 2), text(size: 7.5pt)[$S_(t+1)$], radius: 11pt, fill: white),
       node((0, 3), [$S_T$], shape: rect, fill: warn-soft, inset: 4pt),
-      edge((0, 0), (0, 1), "->", text(size: 7pt)[采样 $A_t$], label-side: left),
-      edge((0, 1), (0, 2), "->", text(size: 7pt)[$R_(t+1), S_(t+1)$], label-side: left),
-      edge((0, 2), (0, 3), "-->", text(size: 7pt)[直至终止，得 $G_t$], label-side: left),
+      edge((0, 0), (0, 1), "->", text(size: 7.5pt)[采样 $A_t$], label-side: left),
+      edge((0, 1), (0, 2), "->", text(size: 7.5pt)[$R_(t+1), S_(t+1)$], label-side: left),
+      edge((0, 2), (0, 3), "-->", text(size: 7.5pt)[直至终止，得 $G_t$], label-side: left),
     ),
     diagram(
       spacing: (5mm, 9mm),
       node-stroke: 0.8pt + hl-green-stroke,
       edge-stroke: 1.2pt + hl-green-stroke,
       node((0, 0), [$V(S_t)$], radius: 15pt, fill: accent-soft, stroke: 0.8pt + accent),
-      node((0, 1), text(fill: white, size: 7pt)[$A_t$], radius: 7.5pt, fill: hl-green-stroke),
-      node((0, 2), text(size: 8pt)[$V(S_(t+1))$], radius: 19pt, fill: hl-green-fill),
-      edge((0, 0), (0, 1), "->", text(size: 7pt)[采样 $A_t$], label-side: left),
-      edge((0, 1), (0, 2), "->", text(size: 7pt)[采样 $R_(t+1), S_(t+1)$], label-side: left),
+      node((0, 1), text(fill: white, size: 7.5pt)[$A_t$], radius: 7.5pt, fill: hl-green-stroke),
+      node((0, 2), text(size: 7.5pt)[$V(S_(t+1))$], radius: 19pt, fill: hl-green-fill),
+      edge((0, 0), (0, 1), "->", text(size: 7.5pt)[采样 $A_t$], label-side: left),
+      edge((0, 1), (0, 2), "->", text(size: 7.5pt)[采样 $R_(t+1), S_(t+1)$], label-side: left),
     ),
   ),
   caption: [三类价值估计方法的回溯结构：动态规划对一步内全部动作与后继状态精确求期望；蒙特卡洛沿单条轨迹采样到终止；时序差分采样一步后以 $V(S_(t+1))$ 自举],
@@ -2228,7 +2253,7 @@ $ <eq-mc-ois-wis>
 
 #figure(
   caption: [状态价值（$v_pi, v_star$）与动作价值（$q_pi, q_star$）的估计算法、所依方程与更新公式汇总。表中 $bb(E)_p [f] eq.dot sum_(s', r) p(s', r divides s, a) f(s', r)$；“对象”列为每次更新所估计的价值函数，括注为外层 GPI 控制的极限],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (24mm, 16mm, 29mm, 1fr),
     align: (center + horizon, center + horizon, left + horizon, left + horizon),
     table.header(
@@ -2276,7 +2301,7 @@ $ <eq-mc-ois-wis>
 
 #figure(
   caption: [三类基本估计路线之上的三项核心扩展机制汇总：问题症结、核心修正机制、统计代价以及与贝尔曼不动点方程的对应关系],
-  text(size: 8.4pt, table(
+  compact-table(table(
     columns: (1.15fr, 0.9fr, 1.7fr, 1.35fr, 1.15fr, 1fr),
     align: (left + horizon, left + horizon, left + horizon, left + horizon, left + horizon, left + horizon),
     table.header(
@@ -2359,18 +2384,18 @@ $ <eq-mc-ois-wis>
   {
     set par(justify: false)
     diagram(
-      spacing: (12mm, 8mm),
-      node-stroke: 0.75pt + accent,
-      edge-stroke: 0.7pt + accent,
+      spacing: (10mm, 8mm),
+      node-stroke: 0.8pt + accent,
+      edge-stroke: 0.8pt + accent,
       node-inset: 5pt,
       node-corner-radius: 3pt,
-      node((1, 0), text(size: 8pt)[*共同起点：折扣回报的数学期望* \ $J = bb(E)[G_0]$，$v_pi = bb(E)[G_t divides S_t = s]$], fill: accent-soft, width: 62mm),
-      node((0, 1), text(size: 8pt)[*基于价值的方法（第 6 章）：求解不动点方程* \ 求解对象：贝尔曼期望 / 最优方程的不动点 \ 先估计 $v_pi$ 或 $q_star$，再由 $arg max_a$ 导出策略], fill: hl-blue-fill, stroke: 0.85pt + hl-blue-stroke, width: 62mm),
-      node((2, 1), text(size: 8pt)[*策略梯度方法（第 7 章）：直接对性能目标求导* \ 求解对象：$max_bold(theta) J(bold(theta))$ 的一阶平稳点 \ 直接优化 $pi_bold(theta)$，价值仅作为梯度的加权因子], fill: hl-amber-fill, stroke: 0.85pt + hl-amber-stroke, width: 62mm),
-      edge((1, 0), (0, 1), "->", text(size: 7pt)[估计价值函数], label-side: right),
-      edge((1, 0), (2, 1), "->", text(size: 7pt)[估计目标梯度], label-side: left),
-      node((0, 2), text(size: 7.4pt)[核心工具：压缩映射、大数定律、Robbins-Monro], stroke: none, width: 62mm),
-      node((2, 2), text(size: 7.4pt)[核心工具：对数导数恒等式、状态基线、优势函数估计 \ （Critic 价值估计直接复用第 6 章工具）], stroke: none, width: 62mm),
+      node((0.5, 0), text(size: 7.5pt)[*共同起点：折扣回报的数学期望* \ $J = bb(E)[G_0]$，$v_pi = bb(E)[G_t divides S_t = s]$], fill: accent-soft, width: 68mm),
+      node((0, 1), text(size: 7.5pt)[*基于价值的方法（第 6 章）：求解不动点方程* \ 求解对象：贝尔曼期望 / 最优方程的不动点 \ 先估计 $v_pi$ 或 $q_star$，再由 $arg max_a$ 导出策略], fill: hl-blue-fill, stroke: 0.9pt + hl-blue-stroke, width: 68mm),
+      node((1, 1), text(size: 7.5pt)[*策略梯度方法（第 7 章）：直接对性能目标求导* \ 求解对象：$max_bold(theta) J(bold(theta))$ 的一阶平稳点 \ 直接优化 $pi_bold(theta)$，价值仅作为梯度的加权因子], fill: hl-amber-fill, stroke: 0.9pt + hl-amber-stroke, width: 68mm),
+      edge((0.5, 0), (0, 1), "->", text(size: 7.5pt)[估计价值函数], label-side: right),
+      edge((0.5, 0), (1, 1), "->", text(size: 7.5pt)[估计目标梯度], label-side: left),
+      node((0, 2), text(size: 7.5pt)[核心工具：压缩映射、大数定律、Robbins-Monro], stroke: none, width: 68mm),
+      node((1, 2), text(size: 7.5pt)[核心工具：对数导数恒等式、状态基线、优势函数估计 \ （Critic 价值估计直接复用第 6 章工具）], stroke: none, width: 68mm),
     )
   },
   caption: [基于价值的方法与策略梯度方法的理论分野：二者均出发自期望回报；左支以贝尔曼不动点方程为求解对象，右支以期望目标函数的平稳点为求解对象，贝尔曼方程在右支中仅作为优势函数定义与 Critic 价值估计的辅助工具],
@@ -2385,11 +2410,15 @@ $ <eq-mc-ois-wis>
 
 #strong[引理 7.1（对数导数恒等式，Log-Derivative Trick / Score Function Identity）] <lem-7.1> 设策略密度 $pi_bold(theta) (a divides s) > 0$ 且关于 $bold(theta)$ 可微，则对任意与 $bold(theta)$ 无关的可积函数 $f(a)$（不要求 $f$ 关于 $a$ 可微），有恒等式：
 $
-  #eqbox([$ integral_(cal(A)) f(a) #mhl($nabla_bold(theta) pi_bold(theta) (a divides s)$) dif a = integral_(cal(A)) pi_bold(theta) (a divides s) f(a) #mhl($nabla_bold(theta) log pi_bold(theta) (a divides s)$) dif a = bb(E)_(A tilde.op pi_bold(theta) (dot.op divides s)) [f(A) #mhl($nabla_bold(theta) log pi_bold(theta) (A divides s)$)] $])
+  #eqbox([$
+    integral_(cal(A)) f(a) #mhl($nabla_bold(theta) pi_bold(theta) (a divides s)$) dif a & = integral_(cal(A)) pi_bold(theta) (a divides s) f(a) #mhl($nabla_bold(theta) log pi_bold(theta) (a divides s)$) dif a \
+    & = bb(E)_(A tilde.op pi_bold(theta) (dot.op divides s)) [f(A) #mhl($nabla_bold(theta) log pi_bold(theta) (A divides s)$)]
+  $])
 $ <eq-pg-log-derivative>
 即“对概率密度求导后再积分”可等价转化为“在该概率密度下对对数导数 $nabla_bold(theta) log pi_bold(theta) (a divides s)$ 加权求期望”。特别地，取常数函数 $f(a) eq.triple 1$，可得得分函数的零均值性质：
 $
-  bb(E)_(A tilde.op pi_bold(theta) (dot.op divides s)) [nabla_bold(theta) log pi_bold(theta) (A divides s)] = integral_(cal(A)) pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s) dif a = nabla_bold(theta) integral_(cal(A)) pi_bold(theta) (a divides s) dif a = nabla_bold(theta) 1 = bold(0) .
+  bb(E)_(A tilde.op pi_bold(theta) (dot.op divides s)) [nabla_bold(theta) log pi_bold(theta) (A divides s)] & = integral_(cal(A)) pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s) dif a \
+  & = nabla_bold(theta) integral_(cal(A)) pi_bold(theta) (a divides s) dif a = nabla_bold(theta) 1 = bold(0) .
 $ <eq-pg-score-zero>
 
 #strong[证明]：由微积分对数求导法则 $nabla_bold(theta) log pi_bold(theta) (a divides s) = frac(nabla_bold(theta) pi_bold(theta) (a divides s), pi_bold(theta) (a divides s))$，两边同乘 $pi_bold(theta) (a divides s)$ 即得 $nabla_bold(theta) pi_bold(theta) (a divides s) = pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s)$，代入左端积分立得 @eq-pg-log-derivative。取 $f(a) eq.triple 1$ 时，在满足控制收敛定理的正则条件下可交换微分与积分次序；由于概率密度归一化条件 $integral_(cal(A)) pi_bold(theta) (a divides s) dif a = 1$ 对任意 $bold(theta)$ 恒成立，故其关于 $bold(theta)$ 的梯度恒为零向量。$#h(2em) square.filled.medium$
@@ -2480,7 +2509,8 @@ REINFORCE 梯度估计量高方差的根源在于：完整回报 $G_t$ 不仅包
 
 #strong[命题 7.2（状态相关基线的无偏性）] <prop-7.2> 设 $b : cal(S) arrow.r bb(R)$ 为任意仅依赖于状态 $s$ 而与动作 $a$ 无关的确定性函数，则对任意状态 $s in cal(S)$，基线项与得分函数乘积的条件期望恒为零向量：
 $
-  bb(E)_(A tilde.op pi_bold(theta) (dot.op divides s)) [b(s) nabla_bold(theta) log pi_bold(theta) (A divides s)] = b(s) integral_(cal(A)) pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s) dif a = b(s) integral_(cal(A)) nabla_bold(theta) pi_bold(theta) (a divides s) dif a = bold(0) .
+  bb(E)_(A tilde.op pi_bold(theta) (dot.op divides s)) [b(s) nabla_bold(theta) log pi_bold(theta) (A divides s)] & = b(s) integral_(cal(A)) pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s) dif a \
+  & = b(s) integral_(cal(A)) nabla_bold(theta) pi_bold(theta) (a divides s) dif a = bold(0) .
 $ <eq-pg-baseline-zero>
 因此，策略梯度（@eq-pg-theorem-expectation）可等价表征为带基线的形式：
 $
@@ -2503,7 +2533,8 @@ $ <eq-pg-optimal-baseline>
 
 #strong[优势函数与单步 TD 误差的期望等价性]：由#link(<thm-3.2>)[定理 3.2] 的 $q_pi arrow.r v_pi$ 贝尔曼期望方程（@eq-bellman-exp-qv），单步时序差分误差 $delta_t eq.dot R_(t + 1) + gamma v_(pi_bold(theta)) (S_(t + 1)) - v_(pi_bold(theta)) (S_t)$ 在给定 $(S_t = s, A_t = a)$ 下的条件期望恰等于优势函数：
 $
-  bb(E)_(R_(t + 1), S_(t + 1)) [underbrace(R_(t + 1) + gamma v_(pi_bold(theta)) (S_(t + 1)) - v_(pi_bold(theta)) (S_t), upright("真实状态价值下的 TD 误差 ") delta_t) divides S_t = s, A_t = a] = q_(pi_bold(theta)) (s, a) - v_(pi_bold(theta)) (s) = A^(pi_bold(theta)) (s, a) .
+  bb(E)_(R_(t + 1), S_(t + 1)) [underbrace(R_(t + 1) + gamma v_(pi_bold(theta)) (S_(t + 1)) - v_(pi_bold(theta)) (S_t), upright("真实状态价值下的 TD 误差 ") delta_t) divides S_t = s, A_t = a] & = q_(pi_bold(theta)) (s, a) - v_(pi_bold(theta)) (s) \
+  & = A^(pi_bold(theta)) (s, a) .
 $ <eq-pg-advantage-td>
 @eq-pg-advantage-td 揭示了一条关键性质：要构造优势函数 $A^(pi_bold(theta)) (s, a)$ 的无偏单步估计，无需同时维护 $Q$ 与 $V$ 两套估计器，仅需估计状态价值函数 $V(s)$ 并计算其单步 TD 误差 $delta_t$ 即可。这直接导出了下一节的 Actor-Critic 架构。
 
@@ -2540,13 +2571,17 @@ $ <eq-pg-critic-update>
    $ <eq-pg-compatible-orthogonality>
 则将 @eq-pg-compatibility-cond 代入 @eq-pg-compatible-orthogonality 并移项，立得用近似器 $hat(A)_bold(w)$ 替换真实优势函数后计算的策略梯度#strong[精确等于]真实策略梯度（零逼近偏差）：
 $
-  #eqbox([$ frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [#mhlg($hat(A)_bold(w) (S, A)$) #mhl($nabla_bold(theta) log pi_bold(theta) (A divides S)$)] = frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [A^(pi_bold(theta)) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S)] = nabla_bold(theta) J(bold(theta)) $])
+  #eqbox([$
+    frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [#mhlg($hat(A)_bold(w) (S, A)$) #mhl($nabla_bold(theta) log pi_bold(theta) (A divides S)$)] \
+    & = frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [A^(pi_bold(theta)) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S)] \
+    & = nabla_bold(theta) J(bold(theta))
+  $])
 $ <eq-pg-compatible-exact-grad>
 此外，将 $hat(A)_bold(w) (S, A) = [nabla_bold(theta) log pi_bold(theta) (A divides S)]^top bold(w)$ 代入上式左端可得 $(1 - gamma)^(-1) bold(F)(bold(theta)) bold(w) = nabla_bold(theta) J(bold(theta))$，其中 $bold(F)(bold(theta)) eq.dot bb(E)_(d^(pi_bold(theta)), pi_bold(theta)) [nabla_bold(theta) log pi_bold(theta) (nabla_bold(theta) log pi_bold(theta))^top]$ 为策略分布的 #strong[Fisher 信息矩阵]，故最优兼容参数向量 $bold(w) = (1 - gamma) bold(F)(bold(theta))^(-1) nabla_bold(theta) J(bold(theta))$ 恰对应于 Amari 意义下的#strong[自然策略梯度（Natural Policy Gradient）]方向。
 
 #figure(
   caption: [Actor-Critic 架构中四类优势函数估计器与第 6 章价值估计方法的对应关系。随着自举步数增加，自举偏差递减而采样方差递增；GAE 通过参数 $lambda in [0, 1]$ 在该谱系上实现连续插值],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (1.05fr, 1.55fr, 1.05fr, 1.2fr, 1.1fr),
     align: (left + horizon, left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([优势估计器], [数学构造], [对应的第 6 章方法], [偏差-方差特征], [代表性算法]),
@@ -2614,7 +2649,7 @@ $
 
 #figure(
   caption: [策略梯度算法谱系与贝尔曼方程的理论关系对比。在标准策略梯度与 Actor-Critic 中，贝尔曼方程仅作为优势函数定义或 Critic 价值估计的辅助工具；在大语言模型 RLVR 的无 Critic 算法族中，贝尔曼自举被组内相对回报基线完全替代；而 SAC 则是显式求解软贝尔曼不动点方程的代表],
-  text(size: 8.6pt, table(
+  compact-table(table(
     columns: (0.85fr, 1.7fr, 1.1fr, 1.05fr),
     align: (left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([算法类别], [优势 / 价值信号来源], [所依赖的贝尔曼关系], [是否求解贝尔曼方程]),
@@ -2646,7 +2681,10 @@ $
 #strong[核心机制]：对每次策略更新显式施加#strong[策略分布偏移约束]，确保新策略保持在旧策略的局部信任域（Trust Region）内。
 1. #strong[信任域策略优化（TRPO，Schulman et al., 2015）]：利用#link(<sec-importance-sampling>)[第 6.4 节]的重要性采样技术，将新策略 $pi_bold(theta)$ 的局部替代目标写成旧策略 $pi_(bold(theta)_upright("old"))$ 采样分布下的期望（该替代目标在 $bold(theta) = bold(theta)_upright("old")$ 处的一阶梯度与 $J(bold(theta))$ 严格相等），并在状态平均 KL 散度有界的信任域约束下求解最大化问题：
    $
-     #eqbox([$ max_bold(theta) quad bb(E)_(S tilde.op d^(pi_(bold(theta)_upright("old"))), A tilde.op pi_(bold(theta)_upright("old"))) [frac(pi_bold(theta) (A divides S), pi_(bold(theta)_upright("old")) (A divides S)) hat(A)_t] quad upright("s.t.") quad bb(E)_(S tilde.op d^(pi_(bold(theta)_upright("old")))) [D_upright("KL") (pi_(bold(theta)_upright("old")) (dot.op divides S) parallel pi_bold(theta) (dot.op divides S))] lt.eq delta $])
+     #eqbox([$
+       max_bold(theta) & quad bb(E)_(S tilde.op d^(pi_(bold(theta)_upright("old"))), A tilde.op pi_(bold(theta)_upright("old"))) [frac(pi_bold(theta) (A divides S), pi_(bold(theta)_upright("old")) (A divides S)) hat(A)_t] \
+       upright("s.t.") & quad bb(E)_(S tilde.op d^(pi_(bold(theta)_upright("old")))) [D_upright("KL") (pi_(bold(theta)_upright("old")) (dot.op divides S) parallel pi_bold(theta) (dot.op divides S))] lt.eq delta
+     $])
    $ <eq-pg-trpo>
 2. #strong[近端策略优化（PPO-Clip，Schulman et al., 2017）]：为避免求解二阶约束优化问题，PPO 直接在一阶代理目标中对单步重要性采样比 $rho_t (bold(theta)) eq.dot frac(pi_bold(theta) (A_t divides S_t), pi_(bold(theta)_upright("old")) (A_t divides S_t))$ 施加区间裁剪，构造保守下界目标（Pessimistic Lower Bound）：
    $
@@ -2683,7 +2721,8 @@ $
 $ <eq-pg-soft-bellman>
 将 @eq-pg-soft-bellman 的第二式（$v_upright("soft")^pi arrow.r q_upright("soft")^pi$ 桥接式，其中已包含状态 $S_(t + 1)$ 处的熵项 $- alpha log pi(A_(t + 1) divides S_(t + 1))$）代入第一式（$q_upright("soft")^pi arrow.r v_upright("soft")^pi$ 桥接式），即得软动作价值的复合自递推方程：
 $
-  q_upright("soft")^pi (s, a) = bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [R_(t + 1) + gamma (#mhlg($q_upright("soft")^pi (S_(t + 1), A_(t + 1))$) - #mhl($alpha log pi (A_(t + 1) divides S_(t + 1))$)) divides S_t = s, A_t = a] .
+  q_upright("soft")^pi (s, a) & = bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [R_(t + 1) \
+    & quad + gamma (#mhlg($q_upright("soft")^pi (S_(t + 1), A_(t + 1))$) - #mhl($alpha log pi (A_(t + 1) divides S_(t + 1))$)) divides S_t = s, A_t = a] .
 $ <eq-pg-soft-bellman-qq>
 对比第 3 章的标准贝尔曼期望方程（@eq-bellman-exp-vq 至 @eq-bellman-exp-qq）可见，软贝尔曼方程完全保留了“单步即时奖励 + 折扣后继价值”的压缩映射结构，仅在策略层桥接与自递推中额外计入了策略熵修正项 $- alpha log pi$。因此，软贝尔曼算子同样满足 $gamma$-压缩性质，可直接应用#link(<sec-value-estimation>)[第 6 章]的离轨时序差分方法进行迭代求解——这正是 @tab-pg-bellman-boundary 将 SAC 列为显式求解贝尔曼方程代表的原因。在算法实现上，SAC 交替执行基于 @eq-pg-soft-bellman-qq 的双软 Q 网络离轨 TD 更新，以及基于重参数化技巧（Reparameterization Trick）的随机策略梯度上升。
 
@@ -2691,8 +2730,8 @@ $ <eq-pg-soft-bellman-qq>
 
 #figure(
   caption: [策略梯度三类重要扩展变体的核心问题、改进方案与统计性质对比],
-  text(size: 8.6pt, table(
-    columns: (0.75fr, 1.5fr, 1.3fr, 1.25fr),
+  compact-table(table(
+    columns: (0.8fr, 1.45fr, 1.35fr, 1.25fr),
     align: (left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([算法变体], [核心问题], [核心机制与改进方案], [统计代价与理论性质]),
     table.hline(),
@@ -2710,7 +2749,7 @@ $ <eq-pg-soft-bellman-qq>
 
 #divider()
 
-== 信任域裁剪框架的延伸：大语言模型可验证奖励强化学习（RLVR）算法谱系
+== 信任域裁剪框架的延伸：\ 大语言模型可验证奖励强化学习（RLVR）算法谱系
 <sec-rlvr-lineage>
 
 #link(<sec-pg-variants>)[第 7.9.1 节]所建立的 PPO 裁剪代理目标（@eq-pg-ppo-clip）不仅在连续控制领域成为标准基线，还在大语言模型（LLM）的后训练阶段得到了广泛继承与深入发展。在面向数学推理与代码生成等任务的可验证奖励强化学习（Reinforcement Learning from Verifiable Rewards, RLVR）中，研究者在 PPO 裁剪代理目标的统一框架下相继提出了 GRPO、DAPO、GSPO 与 DCPO 四代代表性算法。本节从问题设定出发，将这四代算法的演进统一归结为#strong[三个核心设计维度（优势函数估计、信任域比率与裁剪边界、目标函数归一化尺度）]上的系统性改进。
@@ -2734,7 +2773,8 @@ $ <eq-rlvr-seq-prob>
 
 上述四代 RLVR 算法共享基于 @eq-pg-ppo-clip 的#strong[裁剪代理目标函数（Clipped Surrogate Objective）]骨架，其一般形式可统一写为对提示分布、组内 $G$ 条采样回复及序列内词元位置的嵌套加权期望：
 $
-  J_upright("RLVR") (bold(theta)) = bb(E)_(x tilde.op cal(D), thin {y_i}_(i=1)^G tilde.op pi_(bold(theta)_upright("old")) (dot.op divides x)) [ frac(1, G) sum_(i = 1)^G frac(1, |y_i|) sum_(t = 1)^(|y_i|) min(rho_(i,t) (bold(theta)) hat(A)_(i,t), thin upright("clip")(rho_(i,t) (bold(theta)), 1 - epsilon_upright("low"), 1 + epsilon_upright("high")) hat(A)_(i,t)) ] ,
+  J_upright("RLVR") (bold(theta)) & = bb(E)_(x tilde.op cal(D), thin {y_i}_(i=1)^G tilde.op pi_(bold(theta)_upright("old")) (dot.op divides x)) [ frac(1, G) sum_(i = 1)^G frac(1, |y_i|) sum_(t = 1)^(|y_i|) min(rho_(i,t) (bold(theta)) hat(A)_(i,t), \
+    & quad upright("clip")(rho_(i,t) (bold(theta)), 1 - epsilon_upright("low"), 1 + epsilon_upright("high")) hat(A)_(i,t)) ] ,
 $ <eq-rlvr-shell>
 其中第 $i$ 条回复在第 $t$ 个词元位置上的单步重要性采样比定义为：
 $
@@ -2754,21 +2794,21 @@ $ <eq-rlvr-token-ratio>
     set par(justify: false)
     diagram(
       spacing: (12mm, 6mm),
-      node-stroke: 0.75pt + accent,
-      edge-stroke: 0.7pt + accent,
+      node-stroke: 0.8pt + accent,
+      edge-stroke: 0.8pt + accent,
       node-inset: 4.5pt,
       node-corner-radius: 3pt,
-      node((0, 0), text(size: 7.8pt)[*共同基础：PPO 裁剪代理目标框架*（@eq-pg-ppo-clip、@eq-rlvr-shell） \ 逐词元或逐序列最大化 $min(rho_(i,t) hat(A)_(i,t), thin upright("clip")(rho_(i,t), 1 - epsilon_upright("low"), 1 + epsilon_upright("high")) hat(A)_(i,t))$ \ 以重要性采样比率裁剪近似 TRPO 的信任域约束], fill: accent-soft, width: 96mm),
-      node((0, 1), text(size: 7.4pt)[*PPO（RLHF 基准）*：以独立 Critic 网络配合 GAE 逐词元估计优势，单提示单回复采样 \ 局限性：Critic 价值网络使显存与算力开销翻倍；长前缀仅单次采样，价值拟合偏差直接污染策略梯度], width: 96mm),
-      node((0, 2), text(size: 7.4pt)[*GRPO*：维度一改进 —— 以同提示组内标准化回报作为序列内各词元的共享优势（@eq-rlvr-group-adv），移除 Critic \ 局限性：序列内词元级信用分配缺失；组内奖励全同导致零梯度；$1 / sigma$ 与 $1 / |y_i|$ 引入难度与长度权重偏差], width: 96mm),
-      node((0, 3), text(size: 7.4pt)[*DAPO*：维度二、三改进 + 数据过滤 —— 非对称上界放宽（Clip-Higher）、批次词元等权归一化（@eq-rlvr-dapo-loss）、动态过滤全同组、超长奖励整形并移除 KL 正则 \ 局限性：丢弃全同组样本增加了额外采样开销], width: 96mm),
-      node((0, 4), text(size: 7.4pt)[*GSPO*：维度二改进 —— 将重要性比率与裁剪单位由单词元提升为长度归一化序列似然比（@eq-rlvr-gspo-ratio），匹配序列级奖励 \ 局限性：几何平均似然比有偏；序列级裁剪将整条回复内的词元梯度一并截断], width: 96mm),
-      node((0, 5), text(size: 7.4pt)[*DCPO*：维度一、二、三综合改进 —— 裁剪边界由旧概率 $q_(i,t)$ 自适应决定（@eq-rlvr-dcpo-bounds）、跨步平滑优势 SAS（@eq-rlvr-sas）、回复内归一化 \ 局限性：对旧概率数值精度敏感，低概率处需引入硬上限超参数截断], width: 96mm),
+      node((0, 0), text(size: 7.5pt)[*共同基础：PPO 裁剪代理目标框架*（@eq-pg-ppo-clip、@eq-rlvr-shell） \ 逐词元或逐序列最大化 $min(rho_(i,t) hat(A)_(i,t), thin upright("clip")(rho_(i,t), 1 - epsilon_upright("low"), 1 + epsilon_upright("high")) hat(A)_(i,t))$ \ 以重要性采样比率裁剪近似 TRPO 的信任域约束], fill: accent-soft, width: 96mm),
+      node((0, 1), text(size: 7.5pt)[*PPO（RLHF 基准）*：以独立 Critic 网络配合 GAE 逐词元估计优势，单提示单回复采样 \ 局限性：Critic 价值网络使显存与算力开销翻倍；长前缀仅单次采样，价值拟合偏差直接污染策略梯度], width: 96mm),
+      node((0, 2), text(size: 7.5pt)[*GRPO*：维度一改进 —— 以同提示组内标准化回报作为序列内各词元的共享优势（@eq-rlvr-group-adv），移除 Critic \ 局限性：序列内词元级信用分配缺失；组内奖励全同导致零梯度；$1 / sigma$ 与 $1 / |y_i|$ 引入难度与长度权重偏差], width: 96mm),
+      node((0, 3), text(size: 7.5pt)[*DAPO*：维度二、三改进 + 数据过滤 —— 非对称上界放宽（Clip-Higher）、批次词元等权归一化（@eq-rlvr-dapo-loss）、动态过滤全同组、超长奖励整形并移除 KL 正则 \ 局限性：丢弃全同组样本增加了额外采样开销], width: 96mm),
+      node((0, 4), text(size: 7.5pt)[*GSPO*：维度二改进 —— 将重要性比率与裁剪单位由单词元提升为长度归一化序列似然比（@eq-rlvr-gspo-ratio），匹配序列级奖励 \ 局限性：几何平均似然比有偏；序列级裁剪将整条回复内的词元梯度一并截断], width: 96mm),
+      node((0, 5), text(size: 7.5pt)[*DCPO*：维度一、二、三综合改进 —— 裁剪边界由旧概率 $q_(i,t)$ 自适应决定（@eq-rlvr-dcpo-bounds）、跨步平滑优势 SAS（@eq-rlvr-sas）、回复内归一化 \ 局限性：对旧概率数值精度敏感，低概率处需引入硬上限超参数截断], width: 96mm),
       edge((0, 0), (0, 1), "->"),
-      edge((0, 1), (0, 2), "->", text(size: 6.6pt)[维度一], label-side: right),
-      edge((0, 2), (0, 3), "->", text(size: 6.6pt)[维度二、三 + 采样层], label-side: right),
-      edge((0, 3), (0, 4), "->", text(size: 6.6pt)[维度二], label-side: right),
-      edge((0, 4), (0, 5), "->", text(size: 6.6pt)[维度一、二、三], label-side: right),
+      edge((0, 1), (0, 2), "->", text(size: 7.5pt)[维度一], label-side: right),
+      edge((0, 2), (0, 3), "->", text(size: 7.5pt)[维度二、三 + 采样层], label-side: right),
+      edge((0, 3), (0, 4), "->", text(size: 7.5pt)[维度二], label-side: right),
+      edge((0, 4), (0, 5), "->", text(size: 7.5pt)[维度一、二、三], label-side: right),
     )
   },
   caption: [大语言模型 RLVR 四代策略梯度算法在统一裁剪代理目标 @eq-rlvr-shell 下的演进谱系：各代算法围绕优势估计（维度一）、信任域比率与裁剪边界（维度二）及长度归一化尺度（维度三）针对性地解决前代算法的理论局限],
@@ -2780,7 +2820,8 @@ $ <eq-rlvr-token-ratio>
 
 #strong[核心机制]：Shao et al. (2024) 提出的#strong[组相对策略优化（Group Relative Policy Optimization, GRPO）]完全移除了 Critic 网络，转而在维度一上利用同提示下 $G$ 条采样回复的末端奖励统计量构造基线：将组内标准化后的相对回报直接赋值给该回复序列中的所有词元作为共享优势估计：
 $
-  hat(A)_i = frac(R_i - mu_R, sigma_R), quad mu_R = frac(1, G) sum_(j = 1)^G R_j, quad sigma_R = sqrt(frac(1, G) sum_(j = 1)^G (R_j - mu_R)^2), quad hat(A)_(i,t) eq.dot hat(A)_i quad (forall t in {1, dots, |y_i|}) .
+  hat(A)_i & = frac(R_i - mu_R, sigma_R), quad hat(A)_(i,t) eq.dot hat(A)_i quad (forall t in {1, dots, |y_i|}), \
+  mu_R & = frac(1, G) sum_(j = 1)^G R_j, quad sigma_R = sqrt(frac(1, G) sum_(j = 1)^G (R_j - mu_R)^2) .
 $ <eq-rlvr-group-adv>
 
 从理论上看，@eq-rlvr-group-adv 是#link(<sec-pg-baseline>)[第 7.5 节]状态基线定理（#link(<prop-7.2>)[命题 7.2]）在序列级 MDP 上的经验近似：它将基线函数 $b(x) = v_(pi_bold(theta)) (x)$ 替换为同一提示状态 $x$ 下多条独立采样轨迹的平均回报 $mu_R$。严格而言，由于 $mu_R$ 包含了当前样本回报 $R_i$ 自身（对比严格无偏的留一法均值基线 $mu_(-i) = frac(1, G - 1) sum_(j eq.not i) R_j$，有 $R_i - mu_R = frac(G - 1, G)(R_i - mu_(-i))$，仅差常数因子 $frac(G - 1, G)$），且分母除以了依赖样本的经验标准差 $sigma_R$，@eq-rlvr-group-adv 会引入随组大小 $G$ 增大而衰减的微弱归一化偏差，但在 $G in [8, 64]$ 的常规设置下显著降低了策略梯度的方差并免去了 Critic 网络开销。
@@ -2802,7 +2843,8 @@ $ <eq-rlvr-group-adv>
 1. #strong[维度二改进：解耦非对称裁剪（Clip-Higher）]——将裁剪上下界解耦设置为 $epsilon_upright("low") = 0.2$ 与较大的 $epsilon_upright("high") = 0.28$。其机理在于：对于满足 $hat(A)_i > 0$ 的优势动作，若旧策略赋予某关键探索词元的概率 $q$ 很低（如 $q = 0.01$），对称上界 $1 + epsilon = 1.2$ 仅允许单步将其概率提升至 $0.012$，严重制约了低概率高价值推理分支的强化；适度放宽上界 $epsilon_upright("high")$ 可有效维持策略分布的多样性、防止熵坍缩，而保持较小的下界 $epsilon_upright("low")$ 则可避免负优势词元的概率被过快压缩至零。
 2. #strong[维度三改进：批次词元级等权归一化（Token-Level Policy Gradient Objective）]——将代理目标函数（最大化目标）的外层归一化方式由“先按每条回复长度 $|y_i|$ 平均”修改为对同一提示组内所有词元的总数做等权平均：
    $
-     J_upright("DAPO") (bold(theta)) = bb(E)_(x, thin {y_i}) [ frac(1, sum_(i = 1)^G |y_i|) sum_(i = 1)^G sum_(t = 1)^(|y_i|) min(rho_(i,t) (bold(theta)) hat(A)_(i,t), thin upright("clip")(rho_(i,t) (bold(theta)), 1 - epsilon_upright("low"), 1 + epsilon_upright("high")) hat(A)_(i,t)) ] .
+     J_upright("DAPO") (bold(theta)) & = bb(E)_(x, thin {y_i}) [ frac(1, sum_(i = 1)^G |y_i|) sum_(i = 1)^G sum_(t = 1)^(|y_i|) min(rho_(i,t) (bold(theta)) hat(A)_(i,t), \
+       & quad upright("clip")(rho_(i,t) (bold(theta)), 1 - epsilon_upright("low"), 1 + epsilon_upright("high")) hat(A)_(i,t)) ] .
    $ <eq-rlvr-dapo-loss>
    在此归一化尺度下，每个词元对目标梯度的贡献权重不再受其所属序列总长度 $|y_i|$ 的反比稀释，从而保证了长链正确推理轨迹中的有效信号强度，并抑制了错误回复为逃避惩罚而盲目增加长度的倾向。
 3. #strong[数据采样层改进：动态采样（Dynamic Sampling）与超长奖励整形]——在每次收集训练批次时，在线过滤掉组内奖励全为 $1$ 或全为 $0$（即 $0 < sum_(i=1)^G R_i < G$ 不成立）的提示组并继续采样，确保进入梯度更新的每个提示组均具有非零优势方差；同时对接近或超出最大生成长度的截断样本施加平滑的区间线性惩罚或掩码屏蔽，消除截断伪影带来的奖励噪声。
@@ -2842,7 +2884,8 @@ $ <eq-rlvr-gspo-objective>
 
 1. #strong[维度二改进：基于旧策略概率的自适应动态裁剪边界（Dynamic Adaptive Clipping）]——不直接约束相对比率偏移 $|rho - 1| lt.eq epsilon$，而是约束由新策略概率 $p = rho q$ 加权的概率质量变动 $|(rho - 1) p| = |rho (rho - 1)| q lt.eq epsilon$。分别针对下界（$rho < 1$ 时要求 $(1 - rho) rho q lt.eq epsilon_upright("low")$）与上界（$rho > 1$ 时要求 $(rho - 1) rho q lt.eq epsilon_upright("high")$）求解关于比率 $rho$ 的一元二次不等式 $rho^2 - rho - epsilon_upright("high") \/ q lt.eq 0$ 与 $rho^2 - rho + epsilon_upright("low") \/ q gt.eq 0$，可得依赖于旧策略概率 $q$ 的闭式动态裁剪边界函数 $[b_upright("low") (q), b_upright("high") (q)]$：
    $
-     #mhl($b_upright("low") (q) eq.dot frac(1, 2) + frac(1, 2) sqrt(max(1 - frac(4 epsilon_upright("low"), q), 0))$), #h(2em) #mhlb($b_upright("high") (q) eq.dot min(frac(1, 2) + frac(1, 2) sqrt(1 + frac(4 epsilon_upright("high"), q)), thin rho_max)$) .
+     b_upright("low") (q) & eq.dot frac(1, 2) + frac(1, 2) sqrt(max(1 - #mhl($frac(4 epsilon_upright("low"), q)$), 0)) , \
+     b_upright("high") (q) & eq.dot min(frac(1, 2) + frac(1, 2) sqrt(1 + #mhl($frac(4 epsilon_upright("high"), q)$)), thin rho_max) .
    $ <eq-rlvr-dcpo-bounds>
    （其中为防止 $q arrow.r 0$ 时上界按 $O(1 \/ sqrt(q))$ 无界发散，工程上设置硬上限截断常数 $rho_max = 10$。）由 @eq-rlvr-dcpo-bounds 可见：当 $q$ 接近 $1$ 时，由一阶泰勒展开 $sqrt(1 plus.minus 4 epsilon \/ q) approx 1 plus.minus 2 epsilon$，动态边界自然退化为标准常数边界 $[1 - epsilon_upright("low"), 1 + epsilon_upright("high")]$；而当 $q arrow.r 0$ 时，上界 $b_upright("high") (q)$ 显著放宽，从而在不破坏整体信任域稳定性的前提下为低概率探索词元赋予充足的更新空间。
 2. #strong[维度一改进：跨步平滑优势估计（Smooth Advantage Standardization, SAS）]——为在不丢弃全同奖励样本组（对比 DAPO 的动态采样）的前提下缓解零梯度与单步小样本统计抖动，DCPO 对同一提示 $x$ 在第 $k$ 个训练步的当前组内标准化优势 $hat(A)_upright("cur")$ 与跨历史训练步累积的全局标准化优势 $hat(A)_upright("tot")$ 构造两组互补的步数加权平均：
@@ -2859,7 +2902,8 @@ $ <eq-rlvr-gspo-objective>
    通过引入跨步累积统计量 $hat(A)_upright("tot")$，即使当前步组内 $G$ 条回复偶然全部全对或全错（$hat(A)_upright("cur") = 0$），只要历史累积分布具有非零方差，样本仍能获得有效的非零优势信号，避免了 DAPO 丢弃整组样本所造成的采样算力浪费；同时取 $min(|hat(S)_upright("cur")|, |hat(S)_upright("tot")|)$ 有效抑制了异常单步统计值导致的梯度突变。
 3. #strong[维度三改进：回复内平均与批次级汇总（Response-Specific Normalization）]——DCPO 将待最大化的裁剪代理目标函数定义为仅在每条回复内部按长度 $|y_i|$ 平均（外层对批次内总回复数归一化，不再按总词元数加权）：
    $
-     J_upright("DCPO") (bold(theta)) = bb(E)_(x, thin {y_i}) [ frac(1, G) sum_(i = 1)^G frac(1, |y_i|) sum_(t = 1)^(|y_i|) min(rho_(i,t) (bold(theta)) hat(A)_(i,t)^upright("SAS"), thin upright("clip")(rho_(i,t) (bold(theta)), b_upright("low") (q_(i,t)), b_upright("high") (q_(i,t))) hat(A)_(i,t)^upright("SAS")) ] ,
+     J_upright("DCPO") (bold(theta)) & = bb(E)_(x, thin {y_i}) [ frac(1, G) sum_(i = 1)^G frac(1, |y_i|) sum_(t = 1)^(|y_i|) min(rho_(i,t) (bold(theta)) hat(A)_(i,t)^upright("SAS"), \
+       & quad upright("clip")(rho_(i,t) (bold(theta)), b_upright("low") (q_(i,t)), b_upright("high") (q_(i,t))) hat(A)_(i,t)^upright("SAS")) ] ,
    $ <eq-rlvr-dcpo-loss>
    其中 $b_upright("low") (q_(i,t)), b_upright("high") (q_(i,t))$ 由 @eq-rlvr-dcpo-bounds 给出。其设计依据在于：组内标准化优势 $hat(A)_i$ 已经完成了同一提示下各条回复之间的相对重要度标定，若采用 DAPO 的批次词元等权（相当于给每条回复额外乘以长度权重 $|y_i|$），反而会使优势绝对值较小但篇幅冗长的回复在总梯度中占据主导地位。
 
@@ -2872,12 +2916,12 @@ $ <eq-rlvr-gspo-objective>
 
 === 四代 RLVR 算法的理论对比与方法论总结
 
-@tab-rlvr-lineage 在统一的裁剪代理目标框架下横向对比了 PPO（RLHF 基准）与四代 RLVR 算法的核心问题、在三个核心设计维度上的具体改进以及各自的统计代价。
+@tab-rlvr-lineage 按三个核心设计维度对 PPO 与四代 RLVR 算法展开横向比较，随后提炼三点方法论结论。
 
 #figure(
   caption: [大语言模型四代 RLVR 策略梯度算法在统一裁剪代理目标框架（@eq-rlvr-shell）下的理论对比。各算法共享一阶似然比裁剪结构，核心差异体现在优势函数估计（维度一）、信任域比率粒度与裁剪边界函数（维度二）以及序列长度归一化尺度（维度三）],
-  text(size: 8.4pt, table(
-    columns: (0.6fr, 1.5fr, 1.65fr, 1.35fr),
+  compact-table(table(
+    columns: (0.65fr, 1.45fr, 1.7fr, 1.35fr),
     align: (left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([算法], [核心问题], [核心机制与改进方案（所属设计维度）], [统计代价与理论局限]),
     table.hline(),
@@ -2913,8 +2957,8 @@ $ <eq-rlvr-gspo-objective>
 
 #figure(
   caption: [四类贝尔曼递推算子的结构特征、空间开销与单轮全量更新计算复杂度对比],
-  table(
-    columns: 6,
+  compact-table(table(
+    columns: (auto, 33mm, 28mm, 22mm, 24mm, 1fr),
     table.header(
       [递推类型],
       [策略层算子 \ （期望 / 最优）],
@@ -2948,7 +2992,7 @@ $ <eq-rlvr-gspo-objective>
     [仅维护 $q$: \ $O(|cal(S)| thin |cal(A)|)$],
     [$O(|cal(S)|^2 thin |cal(A)|^2 thin |cal(R)|)$],
     [$(q arrow.r v) compose (v arrow.r q)$ \ 先环境层后策略层],
-  ),
+  )),
 ) <tab-operator-complexity>
 
 （注：若环境奖励函数确定或已按 @eq-variant-expected-reward 预先计算单步期望奖励 $r(s, a) = sum_(s', r) r thin p(s', r divides s, a)$ 与状态转移边缘概率 $p(s' divides s, a) = sum_r p(s', r divides s, a)$，则 @tab-operator-complexity 时间复杂度中的 $|cal(R)|$ 因子可消去。）
@@ -2962,12 +3006,12 @@ $ <eq-rlvr-gspo-objective>
 #figure(
   {
     set par(justify: false)
-    let L(body) = align(left, text(size: 7.6pt, body))
+    let L(body) = align(left, text(size: 7.5pt, body))
     diagram(
-      spacing: (6mm, 6mm),
-      node-stroke: 0.75pt + accent,
-      edge-stroke: 0.7pt + accent,
-      node-inset: 4.5pt,
+      spacing: (4mm, 5.5mm),
+      node-stroke: 0.8pt + accent,
+      edge-stroke: 0.8pt + accent,
+      node-inset: 4pt,
       node-corner-radius: 3pt,
 
       // 列分组：只圈算法行，方程节点在框外
@@ -2975,49 +3019,49 @@ $ <eq-rlvr-gspo-objective>
       node(enclose: ((2, 2), (2, 4)), stroke: (dash: "dashed", paint: hl-amber-stroke, thickness: 0.6pt), fill: none, inset: 2pt, snap: false),
 
       // 第 0 层：根
-      node((1, 0), text(size: 7.6pt)[*价值定义与回报递推*（第 1 章） \ $v_pi (s) = bb(E)[G_t divides S_t = s]$ \ $q_pi (s, a) = bb(E)[G_t divides S_t = s, A_t = a]$], fill: accent-soft, width: 46mm),
+      node((1, 0), text(size: 7.5pt)[*价值定义与回报递推*（第 1 章） \ $v_pi (s) = bb(E)[G_t divides S_t = s]$ \ $q_pi (s, a) = bb(E)[G_t divides S_t = s, A_t = a]$], fill: accent-soft, width: 45mm),
 
       // 第 1 层：两类贝尔曼方程
-      node((0, 1), text(size: 7.6pt)[*贝尔曼期望方程*（第 3–4 章） \ $v_pi = cal(T)^pi_V v_pi, med q_pi = cal(T)^pi_Q q_pi$ \ 下方框内：预测 / 评估], fill: hl-blue-fill, stroke: 0.85pt + hl-blue-stroke, width: 52mm),
-      node((2, 1), text(size: 7.6pt)[*贝尔曼最优方程*（第 5 章） \ $v_star = cal(T)^star_V v_star, med q_star = cal(T)^star_Q q_star$ \ 下方框内：控制], fill: hl-amber-fill, stroke: 0.85pt + hl-amber-stroke, width: 52mm),
-      edge((1, 0), (0, 1), "->", text(size: 6.8pt)[固定 $pi$], label-side: right),
-      edge((1, 0), (2, 1), "->", text(size: 6.8pt)[$max_pi arrow.r max_a$], label-side: left),
-      edge((0, 1), (2, 1), "<->", stroke: (dash: "dashed", paint: muted, thickness: 0.6pt), text(size: 6.8pt)[$sum_a pi(a divides s) arrow.l.r max_a$], label-side: right),
+      node((0, 1), text(size: 7.5pt)[*贝尔曼期望方程*（第 3–4 章） \ $v_pi = cal(T)^pi_V v_pi, med q_pi = cal(T)^pi_Q q_pi$ \ 下方框内：预测 / 评估], fill: hl-blue-fill, stroke: 0.9pt + hl-blue-stroke, width: 44mm),
+      node((2, 1), text(size: 7.5pt)[*贝尔曼最优方程*（第 5 章） \ $v_star = cal(T)^star_V v_star, med q_star = cal(T)^star_Q q_star$ \ 下方框内：控制], fill: hl-amber-fill, stroke: 0.9pt + hl-amber-stroke, width: 44mm),
+      edge((1, 0), (0, 1), "->", text(size: 7.5pt)[固定 $pi$], label-side: right, label-sep: 4pt),
+      edge((1, 0), (2, 1), "->", box(fill: white, inset: 1.5pt, text(size: 7.5pt)[$max_pi arrow.r max_a$]), label-side: center, label-pos: 0.5),
+      edge((0, 1), (2, 1), "<->", stroke: (dash: "dashed", paint: muted, thickness: 0.6pt), text(size: 7.5pt)[$sum_a pi(a divides s) arrow.l.r max_a$], label-side: right),
       edge((0, 1), (0, 2), "->", stroke: 0.6pt + hl-blue-stroke),
       edge((2, 1), (2, 2), "->", stroke: 0.6pt + hl-amber-stroke),
 
       // 第 2 层：不动点迭代（显式展开式）
-      node((1, 2), text(size: 7.6pt)[*方法一：不动点迭代*（6.2 节） \ $x_(k+1) = cal(T) x_k$ \ 模型已知 · 精确期望 · 自举], stroke: 0.9pt + accent, width: 40mm),
-      node((0, 2), L[• *迭代策略评估* $V_(k+1) = cal(T)^pi_V V_k$ \ • *$Q$-策略评估* $Q_(k+1) = cal(T)^pi_Q Q_k$ \ • 交替贪心改进：*策略迭代*], stroke: 0.6pt + hl-blue-stroke, width: 52mm),
-      node((2, 2), L[• *值迭代* $V_(k+1) = cal(T)^star_V V_k$ \ • *$Q$-值迭代* $Q_(k+1) = cal(T)^star_Q Q_k$ \ • 策略评估截断为一步即值迭代], stroke: 0.6pt + hl-amber-stroke, width: 52mm),
-      edge((1, 2), (0, 2), "->", text(size: 6.5pt)[期望 \ 展开式], label-side: right),
-      edge((1, 2), (2, 2), "->", text(size: 6.5pt)[最优 \ 展开式], label-side: left),
+      node((1, 2), text(size: 7.5pt)[*方法一：不动点迭代*（6.2 节） \ $x_(k+1) = cal(T) x_k$ \ 模型已知 · 精确期望 · 自举], stroke: 0.9pt + accent, width: 35mm),
+      node((0, 2), L[• *迭代策略评估* $V_(k+1) = cal(T)^pi_V V_k$ \ • *$Q$-策略评估* $Q_(k+1) = cal(T)^pi_Q Q_k$ \ • 交替贪心改进：*策略迭代*], stroke: 0.6pt + hl-blue-stroke, width: 44mm),
+      node((2, 2), L[• *值迭代* $V_(k+1) = cal(T)^star_V V_k$ \ • *$Q$-值迭代* $Q_(k+1) = cal(T)^star_Q Q_k$ \ • 策略评估截断为一步即值迭代], stroke: 0.6pt + hl-amber-stroke, width: 44mm),
+      edge((1, 2), (0, 2), "->", text(size: 7.5pt)[期望 \ 展开式], label-side: right),
+      edge((1, 2), (2, 2), "->", text(size: 7.5pt)[最优 \ 展开式], label-side: left),
 
       // 第 3 层：蒙特卡洛（直接采样价值定义，不经贝尔曼方程）
-      node((1, 3), text(size: 7.6pt)[*方法二：蒙特卡洛*（6.3 节） \ 样本均值 $hat(mu)_N$ · 完整回报 \ 直接采样价值定义 \ （不经贝尔曼方程，不自举）], stroke: 0.9pt + warn-stroke, width: 40mm),
-      node((0, 3), L[• *首次 / 每次访问 MC*：$v_pi$、$q_pi$ \ • *离轨 MC*：OIS / WIS（$rho_(t+1:T-1) G_t$）], stroke: 0.6pt + hl-blue-stroke, width: 52mm),
-      node((2, 3), L[• *MCES*：一般收敛性尚无完整证明 \ • *同轨 $epsilon$-软 MC 控制*：GLIE + RM \ #h(0.8em) 步长下 $Q arrow.r q_star$], stroke: 0.6pt + hl-amber-stroke, width: 52mm),
-      edge((1, 3), (0, 3), "->", stroke: 0.7pt + warn-stroke, text(size: 6.5pt)[评估], label-side: right),
-      edge((1, 3), (2, 3), "->", stroke: 0.7pt + warn-stroke, text(size: 6.5pt)[GPI \ 改进], label-side: left),
+      node((1, 3), text(size: 7.5pt)[*方法二：蒙特卡洛*（6.3 节） \ 样本均值 $hat(mu)_N$ · 完整回报 \ 直接采样价值定义 \ （不经贝尔曼方程，不自举）], stroke: 0.9pt + warn-stroke, width: 35mm),
+      node((0, 3), L[• *首次 / 每次访问 MC*：$v_pi$、$q_pi$ \ • *离轨 MC*：OIS / WIS（$rho_(t+1:T-1) G_t$）], stroke: 0.6pt + hl-blue-stroke, width: 44mm),
+      node((2, 3), L[• *MCES*：一般收敛性尚无完整证明 \ • *同轨 $epsilon$-软 MC 控制*：GLIE + RM \ #h(0.8em) 步长下 $Q arrow.r q_star$], stroke: 0.6pt + hl-amber-stroke, width: 44mm),
+      edge((1, 3), (0, 3), "->", stroke: 0.8pt + warn-stroke, text(size: 7.5pt)[评估], label-side: right),
+      edge((1, 3), (2, 3), "->", stroke: 0.8pt + warn-stroke, text(size: 7.5pt)[GPI \ 改进], label-side: left),
 
       // 第 4 层：随机近似 TD（条件期望式）
-      node((1, 4), text(size: 7.6pt)[*方法三：随机近似*（6.5 节） \ $w arrow.l w + alpha_k (y_k - w)$ \ 模型未知 · 采样 + 自举], stroke: 0.9pt + hl-green-stroke, width: 40mm),
-      node((0, 4), L[• *TD(0)、$n$ 步 TD、TD($lambda$)*：$v_pi$ \ • *SARSA*：评估 $q_pi$；GLIE + GPI 下 \ #h(0.8em) 同轨控制 $Q arrow.r q_star$ \ • *Expected SARSA*：对 $A_(t+1)$ 求期望], stroke: 0.6pt + hl-blue-stroke, width: 52mm),
-      node((2, 4), L[• *Q-learning*：$Q$-值迭代的采样版 \ #h(0.8em) 离轨，所有 $(s, a)$ 无限次访问 \ • *Double Q-learning*：减小高估偏差], stroke: 0.6pt + hl-amber-stroke, width: 52mm),
-      edge((1, 4), (0, 4), "->", stroke: 0.7pt + hl-green-stroke, text(size: 6.5pt)[期望 \ 条件式], label-side: right),
-      edge((1, 4), (2, 4), "->", stroke: 0.7pt + hl-green-stroke, text(size: 6.5pt)[最优 \ 条件式], label-side: left),
+      node((1, 4), text(size: 7.5pt)[*方法三：随机近似*（6.5 节） \ $w arrow.l w + alpha_k (y_k - w)$ \ 模型未知 · 采样 + 自举], stroke: 0.9pt + hl-green-stroke, width: 35mm),
+      node((0, 4), L[• *TD(0) / $n$-步 / TD($lambda$)*：$v_pi$ \ • *SARSA*：评估 $q_pi$；GLIE + GPI \ #h(0.8em) 下同轨控制 $Q arrow.r q_star$ \ • *Expected SARSA*：对 $A_(t+1)$ 求期望], stroke: 0.6pt + hl-blue-stroke, width: 44mm),
+      node((2, 4), L[• *Q-learning*：$Q$-值迭代的采样版 \ #h(0.8em) 离轨，所有 $(s, a)$ 无限次访问 \ • *Double Q-learning*：减小高估偏差], stroke: 0.6pt + hl-amber-stroke, width: 44mm),
+      edge((1, 4), (0, 4), "->", stroke: 0.8pt + hl-green-stroke, text(size: 7.5pt)[期望 \ 条件式], label-side: right),
+      edge((1, 4), (2, 4), "->", stroke: 0.8pt + hl-green-stroke, text(size: 7.5pt)[最优 \ 条件式], label-side: left),
 
       // 第 5 层：函数近似延伸
-      node((0, 5), text(size: 7.6pt)[*函数近似 · Actor-Critic* \ Critic 以 TD / GAE 估计 $v_pi$ \ A2C / A3C / TRPO / PPO], fill: accent-soft, stroke: 0.6pt + accent, width: 52mm),
-      node((1, 5), text(size: 6.8pt, fill: muted)[致命三元组：函数近似 \ + 自举 + 离轨训练 \ 可致发散（6.6 节）], stroke: none, width: 40mm),
-      node((2, 5), text(size: 7.6pt)[*函数近似 · 价值式控制* \ DQN / Double / Dueling DQN：$q_star$ \ DDPG / TD3：$q_pi$ + Actor \ SAC：软 $q_pi$ + Actor], fill: accent-soft, stroke: 0.6pt + accent, width: 52mm),
-      edge((0, 4), (0, 5), "->", stroke: (dash: "dashed", paint: accent, thickness: 0.7pt), text(size: 6.5pt)[参数化 + 半梯度], label-side: left),
-      edge((2, 4), (2, 5), "->", stroke: (dash: "dashed", paint: accent, thickness: 0.7pt), text(size: 6.5pt)[参数化 + 半梯度], label-side: right),
+      node((0, 5), text(size: 7.5pt)[*函数近似 · Actor-Critic* \ Critic 以 TD / GAE 估计 $v_pi$ \ A2C / A3C / TRPO / PPO], fill: accent-soft, stroke: 0.6pt + accent, width: 44mm),
+      node((1, 5), text(size: 7.5pt, fill: muted)[致命三元组：函数近似 \ + 自举 + 离轨训练 \ 可致发散（6.6 节）], stroke: none, width: 35mm),
+      node((2, 5), text(size: 7.5pt)[*函数近似 · 价值式控制* \ DQN / Double / Dueling：$q_star$ \ DDPG / TD3：$q_pi$ + Actor \ SAC：软 $q_pi$ + Actor], fill: accent-soft, stroke: 0.6pt + accent, width: 44mm),
+      edge((0, 4), (0, 5), "->", stroke: (dash: "dashed", paint: accent, thickness: 0.8pt), text(size: 7.5pt)[参数化 + 半梯度], label-side: left),
+      edge((2, 4), (2, 5), "->", stroke: (dash: "dashed", paint: accent, thickness: 0.8pt), text(size: 7.5pt)[参数化 + 半梯度], label-side: right),
 
       // 第 6 层：策略梯度范式（不解方程，直接对期望回报目标求导）
-      node((1, 6), text(size: 7.6pt)[*策略梯度范式*（第 7 章）：*不解贝尔曼方程* \ 求解对象是 $max_bold(theta) J(bold(theta))$ 而非 $x = cal(T) x$ \ 贝尔曼方程仅作为优势定义与 Critic 的价值估计工具 \ 唯一显式结合特例：SAC 的软贝尔曼方程], fill: hl-amber-fill, stroke: 0.85pt + hl-amber-stroke, width: 66mm),
-      edge((0, 5), (1, 6), "<->", stroke: (dash: "dashed", paint: hl-amber-stroke, thickness: 0.7pt), text(size: 6.5pt)[同一算法 \ 两种视角], label-side: left),
-      edge((2, 5), (1, 6), "<->", stroke: (dash: "dashed", paint: hl-amber-stroke, thickness: 0.7pt), text(size: 6.5pt)[同一算法 \ 两种视角], label-side: right),
+      node((1, 6), text(size: 7.5pt)[*策略梯度范式*（第 7 章）：*不解贝尔曼方程* \ 求解对象是 $max_bold(theta) J(bold(theta))$ 而非 $x = cal(T) x$ \ 贝尔曼方程仅作为优势定义与 Critic 的价值估计工具 \ 唯一显式结合特例：SAC 的软贝尔曼方程], fill: hl-amber-fill, stroke: 0.9pt + hl-amber-stroke, width: 68mm),
+      edge((0, 5), (1, 6), "<->", stroke: (dash: "dashed", paint: hl-amber-stroke, thickness: 0.8pt), text(size: 7.5pt)[同一算法 \ 两种视角], label-side: left),
+      edge((2, 5), (1, 6), "<->", stroke: (dash: "dashed", paint: hl-amber-stroke, thickness: 0.8pt), text(size: 7.5pt)[同一算法 \ 两种视角], label-side: right),
     )
   },
   caption: [强化学习算法关联谱系：左框为预测 / 评估类算法（对应贝尔曼期望方程），右框为控制类算法（对应贝尔曼最优方程或 GPI 外环）；中列三类期望估计方法分别作用于显式展开式（DP）、价值定义（MC，不经贝尔曼方程）与条件期望式（TD），最下行为函数近似延伸。右下节点按价值式控制谱系归类，DDPG / TD3 / SAC 的 Critic 求解的是（软）期望方程；最底行的策略梯度范式直接对期望回报目标求导，含 Actor 的算法（A2C / PPO / DDPG / TD3 / SAC）兼具两种视角],
