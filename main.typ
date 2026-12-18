@@ -312,9 +312,9 @@
 // ============================================================
 //  导言
 // ============================================================
-本文档从概率论公理体系与有限马尔可夫决策过程（MDP）的基本定义出发，系统、严密地推导强化学习中的核心方程体系——#strong[贝尔曼期望方程]（Bellman Expectation Equation）与#strong[贝尔曼最优方程]（Bellman Optimality Equation）。
+本文从概率论公理体系与有限马尔可夫决策过程（MDP）的基本定义出发，系统、严密地推导强化学习中的核心方程体系——#strong[贝尔曼期望方程]（Bellman Expectation Equation）与#strong[贝尔曼最优方程]（Bellman Optimality Equation）。
 
-在强化学习经典文献（如 Sutton & Barto《强化学习：导论》）中，贝尔曼方程通常以两种等价的数学形式出现：一是以条件期望表征的#strong[紧凑形式]（基于全期望公式与塔性质），二是以状态转移概率与策略分布显式求和表征的#strong[展开形式]（基于全概率公式与链式法则）。本笔记严格区分并打通这两条推导路径，按“先单步桥接（$v arrow.r q$、$q arrow.r v$）、后复合自递推（$v arrow.r v$、$q arrow.r q$）”的统一逻辑组织方程推导（#link(<sec-mdp>)[第 1]--#link(<sec-bellman-opt>)[5 章]），核心对照见 @tab-overview；进而从#strong[期望值与不动点估计理论]出发，系统阐述基于压缩映射不动点迭代的动态规划（含值迭代）、基于大数定律的蒙特卡洛估计以及基于 Robbins-Monro 随机近似理论的时序差分（TD）估计方法，给出状态价值与动作价值估计算法结合贝尔曼期望/最优方程导出强化学习算法体系的关联谱系（#link(<sec-value-estimation>)[第 6 章]）；最后阐述不以贝尔曼不动点方程为直接求解对象的#strong[策略梯度范式]——将策略显式参数化并直接对期望回报性能目标求导，同时厘清贝尔曼方程在该范式中作为优势函数定义、Critic 辅助价值估计以及软贝尔曼不动点特例的理论边界（#link(<sec-policy-gradient>)[第 7]--#link(<sec-algo-selection>)[8 章]）。
+在强化学习经典文献（如 Sutton & Barto《强化学习：导论》）中，贝尔曼方程通常以两种等价的数学形式出现：一是以条件期望表征的#strong[紧凑形式]（基于全期望公式与塔性质），二是以状态转移概率与策略分布显式求和表征的#strong[展开形式]（基于全概率公式与链式法则）。本文严格区分并打通这两条推导路径，按“先单步桥接（$v arrow.r q$、$q arrow.r v$）、后复合自递推（$v arrow.r v$、$q arrow.r q$）”的统一逻辑组织方程推导（#link(<sec-mdp>)[第 1]--#link(<sec-bellman-opt>)[5 章]），核心对照见 @tab-overview；进而从#strong[期望与不动点估计理论]出发，系统阐述基于压缩映射不动点迭代的动态规划（含值迭代）、基于大数定律的蒙特卡洛估计以及基于 Robbins-Monro 随机近似理论的时序差分（TD）估计方法，给出状态价值与动作价值估计算法结合贝尔曼期望/最优方程导出强化学习算法体系的谱系（#link(<sec-value-estimation>)[第 6 章]）；最后阐述不以贝尔曼不动点方程为直接求解对象的#strong[策略梯度范式]——将策略显式参数化并直接对期望回报性能目标求导，同时厘清贝尔曼方程在该范式中作为优势函数定义、Critic 辅助价值估计以及软贝尔曼不动点特例的理论边界（#link(<sec-policy-gradient>)[第 7]--#link(<sec-algo-selection>)[8 章]）。
 
 为突出公式中的核心结构，全文采用三色标记高亮关键数学项：$mhl(pi(a divides s) \/ max_a \/ alpha)$（琥珀色）在第 1--5 章标记#strong[策略层算子或核心变换]，在第 6--7 章扩展标记#strong[即时奖励、步长、重要性权重与熵正则项]；$mhlb(S_(t+1) \/ p(g divides s'))$（浅蓝色）标记#strong[新引入的条件变量、马尔可夫条件独立化简、状态分布或梯度/截断项]；$mhlg(v_pi (S_(t+1)) \/ q_star (s', a') \/ G_t)$（浅绿色）标记#strong[后继价值递推项、回报目标或优势估计量]。
 
@@ -342,10 +342,10 @@
 // ============================================================
 //  第 1 章：马尔可夫决策过程与基本记号
 // ============================================================
-= 马尔可夫决策过程与基本记号
+= 有限 MDP 与基本记号
 <sec-mdp>
 
-== 有限马尔可夫决策过程
+== 有限 MDP 定义
 <sec-finite-mdp>
 强化学习将智能体（Agent）与环境（Environment）的序列交互建模为#strong[有限马尔可夫决策过程]（Finite Markov Decision Process, Finite MDP），由五元组 $(cal(S), cal(A), cal(R), p, gamma)$ 组成。全文使用的基本记号见 @tab-mdp-notation，智能体与环境的闭环交互及时间步展开结构见 @fig-mdp-loop。
 
@@ -405,7 +405,7 @@ $ bb(E) [X divides Y = y] = sum_x x thin #mhlb($p(x divides y)$) . $ <eq-cond-ex
 
 #divider()
 
-== 折扣回报 $G_t$ 的定义与一步递推性质
+== 折扣回报与一步递推
 <sec-return>
 #strong[定义 1.1（折扣回报）] <def-1.1> 设交互终止时刻为 $T$。从时刻 $t$ 开始的折扣回报定义为：
 
@@ -437,7 +437,7 @@ $
 
 #divider()
 
-== 状态价值函数与动作价值函数
+== 状态与动作价值函数
 <sec-value-functions>
 #strong[定义 1.2（状态价值函数）] <def-1.2> 智能体从状态 $s in cal(S)$ 出发，此后遵循策略 $pi$ 所获得的期望回报，称为状态价值函数：
 
@@ -447,18 +447,18 @@ $ v_pi (s) eq.dot bb(E)_(G_t) [#mhlg($G_t$) divides #mhlb($S_t = s$)] . $ <eq-v-
 
 $ q_pi (s, a) eq.dot bb(E)_(G_t) [#mhlg($G_t$) divides #mhlb($S_t = s, thin A_t = a$)] . $ <eq-q-def>
 
-#strong[说明]：由于环境模型与策略均是平稳的（不随时间 $t$ 变化），@eq-v-def 与 @eq-q-def 的值仅取决于状态 $s$（及动作 $a$），与具体时刻 $t$ 无关。两者的区别仅在于#strong[当前时刻动作 $A_t$ 的随机性是否给定]：$v_pi (s)$ 中第一步动作 $A_t$ 仍需按策略 $pi(dot.op divides s)$ 采样，而 $q_pi (s, a)$ 已将第一步动作固定为 $a$。
+#strong[说明]：由于环境模型与策略均是平稳的（不随时间 $t$ 变化），@eq-v-def 与 @eq-q-def 的值仅取决于状态 $s$（及动作 $a$），与具体时刻 $t$ 无关。两者的区别仅在于#strong[当前时刻动作 $A_t$ 的随机性是否给定]：$v_pi (s)$ 中第一步动作 $A_t$ 仍需按策略 $pi(dot.op divides s)$ 采样，而 $q_pi (s, a)$ 已将第一步动作固定为 $a$（两类价值函数在决策树与轨迹视角下的转换结构见#link(<sec-explicit-theorems>)[第 4.2 节] @fig-vq-conversion-tree）。
 
 #divider()
 
 // ============================================================
 //  第 2 章：数学预备知识：概率公理与 MDP 核心引理
 // ============================================================
-= 数学预备知识：概率公理与 MDP 核心引理
+= 概率公理与 MDP 引理
 <sec-math-prelim>
 为使后续推导做到每一步有据可依，本章汇总所需的概率论与期望基本性质（编号为 P1--P14），并在对应小节直接给出在 MDP 价值递推中反复调用的三条核心引理（#link(<lem-1>)[引理 1]--#link(<lem-3>)[引理 3]）。在有限 MDP 下，状态、动作与奖励集合均为有限集，因此所有单步求和均为有限和。
 
-== 离散概率分布与条件全概率公式（性质 P1--P5）
+== 概率公理与全概率公式
 <sec-prob-axioms>
 设 $X, Y, Z$ 为离散型随机变量，其具体取值分别记为 $x, y, z$，简记 $Pr(X = x)$ 为 $p(x)$。
 
@@ -499,7 +499,7 @@ $ q_pi (s, a) eq.dot bb(E)_(G_t) [#mhlg($G_t$) divides #mhlb($S_t = s, thin A_t 
 
 #divider()
 
-== 条件期望与全期望公式（性质 P6--P11，引理 1--2）
+== 条件期望与塔性质
 <sec-expectation-tower>
 - #strong[P6（数学期望的定义）]：当级数绝对收敛时，离散型随机变量 $X$ 的数学期望定义为：
   $ bb(E) [X] eq.dot sum_x x thin p(x) . $ <eq-p6-exp>
@@ -520,8 +520,11 @@ $ q_pi (s, a) eq.dot bb(E)_(G_t) [#mhlg($G_t$) divides #mhlb($S_t = s, thin A_t 
 
 - #strong[P10（多重条件下的期望定义）]：对任意联合条件事件 $C$（如 ${S_t = s, A_t = a}$），有 $bb(E) [X divides C] = sum_x x thin p(x divides C)$。
 
-- #strong[P11（条件独立性）]：若在给定 $Z$ 的条件下，$X$ 与 $Y$ 的条件分布满足 $p(x divides y, z) = p(x divides z)$（$forall x, y, z$），则称 $X$ 与 $Y$ 关于 $Z$ #strong[条件独立]，记为 $X perp Y divides Z$。由 P7 与 P10 立得，此时条件期望中多余的条件 $Y$ 可以直接略去：
-  $ bb(E) [X divides #mhlb($Y, Z$)] = bb(E) [X divides #mhlb($Z$)] . $ <eq-p11-cond-indep>
+- #strong[P11（条件独立性）]：若在给定 $Z$ 的条件下，$X$ 与 $Y$ 的条件分布满足 $p(x divides y, z) = p(x divides z)$（$forall x, y, z$），则称 $X$ 与 $Y$ 关于 $Z$ #strong[条件独立]，记为 $X perp Y divides Z$。此时按多重条件期望定义（P7、P10）逐项展开，可将条件中多余的 $Y$ 消去：
+  $
+    bb(E) [X divides #mhlb($Y = y, Z = z$)] & = sum_x x thin p(x divides y, z) = sum_x x thin p(x divides z) = bb(E) [X divides #mhlb($Z = z$)] , \
+    bb(E) [X divides #mhlb($Y, Z$)] & = bb(E) [X divides #mhlb($Z$)] .
+  $ <eq-p11-cond-indep>
 
 === 引理 1（条件期望的线性性）
 <lem-1>
@@ -554,7 +557,7 @@ $
 
 #divider()
 
-== 级数绝对收敛与期望交换律（性质 P12--P13）
+== 级数收敛与期望交换
 <sec-series-convergence>
 - #strong[P12（有限求和的交换律）]：对有限指标集 $I, J$ 与实数 $a_(i j)$，求和顺序可无条件交换：
   $ sum_(i in I) sum_(j in J) a_(i j) = sum_(j in J) sum_(i in I) a_(i j) . $ <eq-p12-finite-swap>
@@ -566,7 +569,7 @@ $
 
 #divider()
 
-== 马尔可夫性与条件独立化简（性质 P14，引理 3）
+== 马尔可夫性与条件独立
 <sec-markov-lemma3>
 - #strong[P14（马尔可夫性，Markov Property）]：MDP 的定义性假设是“给定当前状态与动作后，未来与历史条件独立”，即下一时刻状态与奖励的分布仅取决于当前状态 $S_t$ 和动作 $A_t$，而与更早的历史轨迹无关：
   $
@@ -577,19 +580,20 @@ $
   $ #mhlb($G_(t + 1) perp (S_t, A_t, R_(t + 1)) divides S_(t + 1)$) . $ <eq-markov-indep>
   若状态表示不具备马尔可夫性（如部分可观测马尔可夫决策过程 POMDP），则一步贝尔曼递推不再成立。
 
-=== 引理 3（基于马尔可夫性的条件化简与一步交互分解）
+=== 引理 3（马尔可夫条件化简与一步分解）
 <lem-3>
 在有限 MDP 中，设 $g in Gamma$ 为下一时刻回报 $G_(t + 1)$ 的取值，则由马尔可夫性（P14）、条件独立性（P11）及多变量条件全概率公式（@eq-p5-multi）可得以下核心结论：
 
 - #strong[结论 A（概率分布形式，用于#link(<sec-bellman-exp-explicit>)[第 4 章]显式展开推导）]：当已知下一状态 $S_(t + 1) = s'$ 时，更早的 $(s, a, r)$ 对未来回报 $G_(t + 1)$ 的分布不再提供任何额外信息，可从条件中省去：
   $ #eqbox([$ p(g divides s', r, a, s) = #mhlb($p(g divides s')$) $]) $ <eq-lem-3a>
-  将 @eq-lem-3a 代入多变量条件链式法则（@eq-p4-multi-chain，取 $z = s, w = a, y = (s', r), x = g$），即得四元组 $(g, s', r, a)$ 在给定状态 $s$ 下的三层概率分解与回报分布 $p(g divides s)$ 展开式：
+  结合多变量条件链式法则（@eq-p4-multi-chain，取 $z = s, w = a, y = (s', r), x = g$）、策略定义 $p(a divides s) = pi(a divides s)$ 与 @eq-lem-3a，可将四元组 $(g, s', r, a)$ 在给定状态 $s$ 下的联合条件分布与回报分布 $p(g divides s)$（由 @eq-p5-multi）逐层展开为：
   $
-    p(g, s', r, a divides s) & = #mhl($pi(a divides s)$) thin p(s', r divides s, a) thin #mhlb($p(g divides s')$), \
-    p(g divides s) & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) thin #mhlb($p(g divides s')$) .
+    p(g, s', r, a divides s) & = p(a divides s) thin p(s', r divides s, a) thin #mhlb($p(g divides s', r, a, s)$) = #mhl($pi(a divides s)$) thin p(s', r divides s, a) thin #mhlb($p(g divides s')$), \
+    p(g divides s) & = sum_(a in cal(A)) sum_(s' in cal(S), thin r in cal(R)) p(g, s', r, a divides s) \
+    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) thin #mhlb($p(g divides s')$) .
   $ <eq-mdp-joint-decomp>
 
-- #strong[结论 B（条件期望形式，用于#link(<sec-bellman-exp-cond>)[第 3 章]条件期望推导）]：在条件期望中，给定 $S_(t + 1) = s'$（或随机变量 $S_(t + 1)$）后，历史条件 $(S_t, A_t, R_(t + 1))$ 可直接略去并识别为后继状态价值：
+- #strong[结论 B（条件期望形式，用于#link(<sec-bellman-exp-cond>)[第 3 章]条件期望推导）]：由 @eq-markov-indep 知 $G_(t + 1) perp (S_t, A_t, R_(t + 1)) divides S_(t + 1)$，结合条件独立性（P11，@eq-p11-cond-indep）与#link(<def-1.2>)[定义 1.2]（平稳性保证时刻 $t + 1$ 同理满足 $bb(E)_(G_(t + 1))[G_(t + 1) divides S_(t + 1) = s'] = v_pi (s')$），给定 $S_(t + 1)$ 后历史条件 $(S_t, A_t)$（或单独的 $S_t$）可直接略去并识别为后继状态价值：
   $
     #eqbox([$ bb(E)_(G_(t + 1)) [G_(t + 1) divides #mhlb($S_t, A_t, S_(t + 1)$)] = bb(E)_(G_(t + 1)) [G_(t + 1) divides #mhlb($S_(t + 1)$)] = #mhlg($v_pi (S_(t + 1))$) $])
   $ <eq-lem-3b>
@@ -604,7 +608,7 @@ $
 // ============================================================
 //  第 3 章：贝尔曼期望方程（条件期望形式）
 // ============================================================
-= 贝尔曼期望方程（条件期望形式）
+= 贝尔曼期望方程（条件形式）
 <sec-bellman-exp-cond>
 本章从价值函数的定义出发，结合#strong[回报一步递推关系]（#link(<prop-1.1>)[命题 1.1]）、#strong[条件全期望公式]（#link(<lem-2>)[引理 2]）与#strong[马尔可夫性]（#link(<lem-3>)[引理 3] 结论 B、C），推导四条条件期望形式的贝尔曼期望方程（汇总见 @tab-bellman-exp-cond）。#strong[每条定理均直接从价值函数定义出发证明，不调用本章已证得的其他贝尔曼方程]，以保证各结论相互独立、只依赖#link(<sec-math-prelim>)[第 2 章]的预备知识。
 
@@ -629,7 +633,7 @@ $
 
 #divider()
 
-== 状态价值关于动作价值的表示（$v_pi arrow.r q_pi$）
+== 状态价值桥接（$v_pi arrow.r q_pi$）
 <sec-cond-vq>
 #strong[定理 3.1（$v_pi$ 关于 $q_pi$ 的贝尔曼期望方程）] <thm-3.1> 对任意固定策略 $pi$ 与状态 $s in cal(S)$，状态价值等于动作价值在策略分布 $pi(dot.op divides s)$ 下的期望：
 
@@ -650,7 +654,7 @@ $
 
 #divider()
 
-== 动作价值关于状态价值的表示（$q_pi arrow.r v_pi$）
+== 动作价值桥接（$q_pi arrow.r v_pi$）
 <sec-cond-qv>
 #strong[定理 3.2（$q_pi$ 关于 $v_pi$ 的贝尔曼期望方程）] <thm-3.2> 对任意固定策略 $pi$ 及状态-动作对 $(s, a) in cal(S) times cal(A)$，有：
 
@@ -670,13 +674,18 @@ $ <eq-bellman-exp-qv>
     & = bb(E)_(S_(t + 1)) [#mhlb($bb(E)_(G_(t + 1)) [G_(t + 1) divides S_(t + 1)]$) thin divides thin S_t = s, A_t = a] \
     & = bb(E)_(S_(t + 1)) [#mhlg($v_pi (S_(t + 1))$) divides S_t = s, A_t = a] .
   $
-+ #strong[代回合并]：将第 2 步代回第 1 步并由#link(<lem-1>)[引理 1] 合并两项期望，即得 @eq-bellman-exp-qv。$square.filled.medium$
++ #strong[统一概率测度并合并期望]：衔接第 1 步与第 2 步的结果后，利用边缘分布逆向还原性质（P1）将两项分别改写为关于一步联合转移分布 $(R_(t + 1), S_(t + 1)) tilde.op p(dot.op, dot.op divides s, a)$ 的条件期望，再由#link(<lem-1>)[引理 1] 合并：
+  $
+    q_pi (s, a) & = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] + gamma thin bb(E)_(S_(t + 1)) [#mhlg($v_pi (S_(t + 1))$) divides S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] + bb(E)_(R_(t + 1), S_(t + 1)) [gamma thin #mhlg($v_pi (S_(t + 1))$) divides S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1), S_(t + 1)) [#mhl($R_(t + 1)$) + gamma thin #mhlg($v_pi (S_(t + 1))$) divides S_t = s, A_t = a] . #h(1.5em) square.filled.medium
+  $
 
 #strong[含义]：由于当前动作 $A_t = a$ 已经给定，@eq-bellman-exp-qv 右端的一步随机性#strong[仅来自环境的状态转移与奖励] $(S_(t + 1), R_(t + 1)) tilde.op p(dot.op, dot.op divides s, a)$，策略 $pi$ 的影响已全部封装在后继状态价值 $v_pi (S_(t + 1))$ 内部。
 
 #divider()
 
-== 状态价值的自递推（$v_pi arrow.r v_pi$）
+== 状态价值自递推（$v_pi arrow.r v_pi$）
 <sec-cond-vv>
 #strong[定理 3.3（状态价值的贝尔曼期望方程）] <thm-3.3> 对任意固定策略 $pi$ 与状态 $s in cal(S)$，状态价值函数满足：
 
@@ -694,7 +703,7 @@ $
 
 #divider()
 
-== 动作价值的自递推（$q_pi arrow.r q_pi$）
+== 动作价值自递推（$q_pi arrow.r q_pi$）
 <sec-cond-qq>
 #strong[定理 3.4（动作价值的贝尔曼期望方程）] <thm-3.4> 对任意固定策略 $pi$ 及状态-动作对 $(s, a) in cal(S) times cal(A)$，动作价值函数满足：
 
@@ -714,7 +723,13 @@ $ <eq-bellman-exp-qq>
     & = bb(E)_(S_(t + 1), A_(t + 1)) [bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s, A_t = a, #mhlb($S_(t + 1), A_(t + 1)$)] thin divides thin S_t = s, A_t = a] \
     & = bb(E)_(S_(t + 1), A_(t + 1)) [#mhlg($q_pi (S_(t + 1), A_(t + 1))$) divides S_t = s, A_t = a] .
   $
-+ #strong[代回合并]：第 1 项可由 P1 边缘化改写为对 $(R_(t + 1), S_(t + 1), A_(t + 1))$ 联合分布的期望，再由#link(<lem-1>)[引理 1] 与第 2 步合并，即得 @eq-bellman-exp-qq。$square.filled.medium$
++ #strong[统一概率测度并合并期望]：衔接第 1 步与第 2 步的结果后，由边缘分布性质（P1）将两项均改写为关于 $(R_(t + 1), S_(t + 1), A_(t + 1))$ 联合条件分布的期望，再由#link(<lem-1>)[引理 1] 线性合并：
+  $
+    q_pi (s, a) & = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] + gamma thin bb(E)_(S_(t + 1), A_(t + 1)) [#mhlg($q_pi (S_(t + 1), A_(t + 1))$) divides S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] \
+    & #h(1.5em) + bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [gamma thin #mhlg($q_pi (S_(t + 1), A_(t + 1))$) divides S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [#mhl($R_(t + 1)$) + gamma thin #mhlg($q_pi (S_(t + 1), A_(t + 1))$) divides S_t = s, A_t = a] . #h(1.5em) square.filled.medium
+  $
 
 #strong[含义]：期望下角标中的 $(R_(t + 1), S_(t + 1))$ 来自环境层转移 $p(dot.op, dot.op divides s, a)$，$A_(t + 1)$ 来自策略层采样 $pi(dot.op divides S_(t + 1))$。若把对 $A_(t + 1)$ 的平均单独写出，@eq-bellman-exp-qq 也可写成嵌套形式 $q_pi (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma thin #mhl($bb(E)_(A_(t + 1) tilde.op pi(dot.op divides S_(t + 1)))$) [q_pi (S_(t + 1), A_(t + 1))] divides S_t = s, A_t = a]$（对内层再用一次#link(<lem-2>)[引理 2]，取 $Z = (R_(t + 1), S_(t + 1))$，并由 P14 知 $A_(t + 1) perp (S_t, A_t, R_(t + 1)) divides S_(t + 1)$）。
 
@@ -726,7 +741,7 @@ $ <eq-qq-reward-convention>
 
 #divider()
 
-== 两层随机性分解与价值回溯结构
+== 两层随机性与回溯结构
 <sec-two-layer-backup>
 #link(<thm-3.1>)[定理 3.1] 至#link(<thm-3.4>)[定理 3.4] 清晰地揭示了智能体与环境交互的两层交替随机性（见 @fig-backup-expectation）：
 - #strong[策略层转换（#link(<thm-3.1>)[定理 3.1]，$v_pi arrow.r q_pi$）]：智能体在同一时刻 $t$ 根据策略 $pi(dot.op divides S_t)$ 选择动作 $A_t$；
@@ -755,14 +770,14 @@ $ <eq-qq-reward-convention>
   caption: [贝尔曼期望方程的两层随机性交替转换与四类递推复合结构],
 ) <fig-backup-expectation>
 
-如 @fig-backup-expectation 所示，状态价值的自递推（#link(<thm-3.3>)[定理 3.3]）与动作价值的自递推（#link(<thm-3.4>)[定理 3.4]）正是上述两步原子转换的前后复合。条件期望形式的优点是结构紧凑，便于推导时序差分（TD）等基于采样估计的无模型算法；若要利用已知的环境模型直接计算价值函数（如动态规划），则需要将条件期望展开为显式的概率求和形式。
+如 @fig-backup-expectation 所示，状态价值的自递推（#link(<thm-3.3>)[定理 3.3]）与动作价值的自递推（#link(<thm-3.4>)[定理 3.4]）正是上述两步原子转换的前后复合。条件期望形式的优点是结构紧凑，便于推导时序差分（TD）等基于采样估计的无模型算法；若要利用已知的环境模型直接计算价值函数（如动态规划），则需要将条件期望展开为显式的概率求和形式（对应的多分支概率转换树见 @fig-vq-conversion-tree）。
 
 #divider()
 
 // ============================================================
 //  第 4 章：贝尔曼期望方程（显式展开形式）
 // ============================================================
-= 贝尔曼期望方程（显式展开形式）
+= 贝尔曼期望方程（展开形式）
 <sec-bellman-exp-explicit>
 本章将#link(<sec-bellman-exp-cond>)[第 3 章]的四条条件期望方程展开为关于策略分布 $pi(a divides s)$ 与环境转移概率 $p(s', r divides s, a)$ 的#strong[显式求和形式]（汇总见 @tab-bellman-exp-explicit）。
 
@@ -783,13 +798,14 @@ $ <eq-qq-reward-convention>
   ),
 ) <tab-bellman-exp-explicit>
 
-== 两条等价推导路径：条件期望直接展开与回报分布底层推导
+== 两条等价推导路径
 <sec-two-derivation-paths>
 导出 @tab-bellman-exp-explicit 中的显式求和方程有两条完全等价的严格证明路径（对照见 @fig-two-paths-expansion）：
 
 + #strong[路径一（由第 3 章条件期望方程一步展开）]：在#link(<thm-3.3>)[定理 3.3] 的 $v_pi (s) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_pi (S_(t + 1)) divides S_t = s]$ 中，期望内部仅依赖于一步随机变量 $(R_(t + 1), S_(t + 1))$。给定 $S_t = s$ 时，产生动作 $A_t = a$ 并转移到 $(S_(t + 1) = s', R_(t + 1) = r)$ 的联合条件概率为 $pi(a divides s) p(s', r divides s, a)$。直接按条件期望定义（P7）写出求和式并分解边缘概率，一步即可得到显式展开式：
   $
     v_pi (s) & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_pi (S_(t + 1)) divides S_t = s] \
+    & = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s) [r + gamma v_pi (s')] = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) [r + gamma v_pi (s')] \
     & = sum_(a in cal(A)) #mhl($pi(a divides s)$) [sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$)] .
   $ <eq-direct-one-step-expand>
 
@@ -814,7 +830,7 @@ $ <eq-qq-reward-convention>
 
 #divider()
 
-== 四类递推关系的显式展开定理（定理 4.1--4.4）
+== 四类递推的显式展开
 <sec-explicit-theorems>
 
 === 状态价值到动作价值的展开（$v_pi arrow.r q_pi$）
@@ -824,10 +840,10 @@ $
   #eqbox([$ v_pi (s) = sum_(a in cal(A)) #mhl($pi(a divides s)$) thin #mhlg($q_pi (s, a)$), quad forall s in cal(S) $])
 $ <eq-exp-explicit-vq>
 
-#strong[证明]：直接将#link(<thm-3.1>)[定理 3.1] 的期望式 $bb(E)_(A_t tilde.op pi(dot.op divides s)) [q_pi (s, A_t)]$ 按离散期望定义展开即得；若从回报分布 $p(g divides s)$ 出发，则只需引入动作变量 $a$ 应用条件全概率公式（@eq-p5-cond）：
+#strong[证明]：（提醒：若以#link(<thm-3.1>)[定理 3.1] 的条件期望式为起点，按性质 P7 对动作分布展开亦可对应本式。）下面直接从状态价值原始定义（@eq-v-def）与回报分布 $p(g divides s)$ 出发给出自闭环证明：引入当前动作变量 $a in cal(A)$ 应用条件全概率公式（@eq-p5-cond），再由有限和与绝对收敛级数的交换律（P12、P13）交换求和顺序并识别#link(<def-1.3>)[定义 1.3]：
 $
-  v_pi (s) & = sum_(g in Gamma) g thin p(g divides s) = sum_(g in Gamma) g sum_(a in cal(A)) #mhlb($p(g divides s, a) thin p(a divides s)$) \
-  & = sum_(a in cal(A)) #mhl($pi(a divides s)$) underbrace(sum_(g in Gamma) g thin p(g divides s, a), = thin q_pi (s, a)) = sum_(a in cal(A)) #mhl($pi(a divides s)$) thin #mhlg($q_pi (s, a)$) . #h(2em) square.filled.medium
+  v_pi (s) & eq.dot bb(E)_(G_t) [G_t divides S_t = s] = sum_(g in Gamma) g thin p(g divides s) = sum_(g in Gamma) g sum_(a in cal(A)) #mhlb($p(g divides s, a) thin p(a divides s)$) \
+  & = sum_(a in cal(A)) #mhl($pi(a divides s)$) underbrace(sum_(g in Gamma) g thin p(g divides s, a), = thin bb(E)_(G_t) [G_t divides S_t = s, A_t = a] thin = thin q_pi (s, a)) = sum_(a in cal(A)) #mhl($pi(a divides s)$) thin #mhlg($q_pi (s, a)$) . #h(2em) square.filled.medium
 $
 
 === 动作价值到状态价值的展开（$q_pi arrow.r v_pi$）
@@ -851,7 +867,10 @@ $
     & = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) underbrace(sum_(g in Gamma) g thin #mhlb($p(g divides s')$), = thin v_pi (s')) quad #[（由#link(<lem-3>)[引理 3] 结论 A 省去 $(s, a, r)$ 并交换求和）] \
     & = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) #mhlg($v_pi (s')$) = sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$) . quad #[（对 $r$ 求和得边缘概率 $p(s' divides s, a)$）]
   $
-+ #strong[合并两项]：将项 (A) 与 $gamma dot.op upright("(B)")$ 相加，即得 @eq-exp-explicit-qv。$square.filled.medium$
++ #strong[合并两项]：把第 1 步所得项 (A) 与第 2 步所得项 (B) 合入初始拆分式 $q_pi (s, a) = upright("(A)") + gamma dot.op upright("(B)")$：
+  $
+    q_pi (s, a) = sum_(r in cal(R)) #mhl($p(r divides s, a) r$) + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$) . #h(2em) square.filled.medium
+  $
 
 === 状态价值的展开递推（$v_pi arrow.r v_pi$）
 #strong[定理 4.3（状态价值贝尔曼方程的展开形式）] <thm-4.3> 对任意固定策略 $pi$ 与状态 $s in cal(S)$，有：
@@ -860,19 +879,27 @@ $
   #eqbox([$ v_pi (s) = sum_(a in cal(A)) #mhl($pi(a divides s)$) [sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$)], quad forall s in cal(S) $])
 $ <eq-exp-explicit-vv>
 
-#strong[证明（方法一：由定理 4.1 与定理 4.2 直接复合）]：将#link(<thm-4.2>)[定理 4.2]（@eq-exp-explicit-qv）中的 $q_pi (s, a)$ 展开式直接代入#link(<thm-4.1>)[定理 4.1]（@eq-exp-explicit-vq）的 $v_pi (s) = sum_(a in cal(A)) pi(a divides s) q_pi (s, a)$，一步即得 @eq-exp-explicit-vv。$square.filled.medium$
-
-#strong[证明（方法二：从回报分布 $p(g divides s)$ 完整展开）]：若不借助 $q_pi (s, a)$，直接对 $v_pi (s) = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s] + gamma bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s]$ 的两项分别用多变量条件全概率公式（@eq-p5-multi）与 @eq-mdp-joint-decomp 展开：
-- #strong[即时奖励期望项]：引入 $(a, s')$ 展开边缘概率 $p(r divides s) = sum_(a in cal(A)) sum_(s' in cal(S)) pi(a divides s) p(s', r divides s, a)$，交换求和得：
+#strong[证明]：（提醒：从两层单步桥接复合的视角看，将#link(<thm-4.2>)[定理 4.2]（@eq-exp-explicit-qv）的 $q_pi (s, a)$ 表达式合入#link(<thm-4.1>)[定理 4.1]（@eq-exp-explicit-vq）右端可直观对应本式。）下面不依赖定理 4.1 与定理 4.2，直接从状态价值定义（@eq-v-def）出发给出自闭环完整证明：
++ #strong[按回报一步递推做线性拆分]：由#link(<def-1.2>)[定义 1.2]、#link(<prop-1.1>)[命题 1.1]（$G_t = R_(t + 1) + gamma G_(t + 1)$）与#link(<lem-1>)[引理 1]，将 $v_pi (s)$ 拆分为即时奖励期望与折扣未来回报期望两项：
   $
-    bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s] = sum_(r in cal(R)) r thin p(r divides s) = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(r in cal(R)) p(r divides s, a) r .
+    v_pi (s) eq.dot bb(E)_(G_t) [G_t divides S_t = s] = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s] + gamma thin bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s] .
   $
-- #strong[未来回报期望项]：将 @eq-mdp-joint-decomp 的 $p(g divides s) = sum_(a in cal(A)) pi(a divides s) sum_(s', r) p(s', r divides s, a) #mhlb($p(g divides s')$)$ 代入 $sum_(g in Gamma) g thin p(g divides s)$，并将关于 $g$ 的求和移至最内层：
++ #strong[展开即时奖励期望项]：引入中间变量 $(a, s')$ 对边缘概率 $p(r divides s)$ 应用多变量条件全概率公式（@eq-p5-multi），利用 $p(a divides s) = pi(a divides s)$、边缘概率定义 $sum_(s' in cal(S)) p(s', r divides s, a) = p(r divides s, a)$（P1）及有限和交换律（P12）：
   $
-    bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s] & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) underbrace(sum_(g in Gamma) g thin #mhlb($p(g divides s')$), = thin bb(E)_(G_(t + 1)) [G_(t + 1) divides S_(t + 1) = s'] thin = thin v_pi (s')) \
-    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$) .
+    bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s] & = sum_(r in cal(R)) r thin p(r divides s) = sum_(r in cal(R)) r sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S)) p(s', r divides s, a) \
+    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(r in cal(R)) (sum_(s' in cal(S)) p(s', r divides s, a)) r = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(r in cal(R)) p(r divides s, a) r .
   $
-将上述两项相加并提取外层公因式 $sum_(a in cal(A)) pi(a divides s)$，同样得到 @eq-exp-explicit-vv。$square.filled.medium$
++ #strong[展开未来回报期望项]：对未来回报分布 $p(g divides s)$ 引入 $(a, s', r)$ 应用多变量条件全概率公式（@eq-p5-multi）并由#link(<lem-3>)[引理 3] 结论 A（@eq-lem-3a，$p(g divides s', r, a, s) = p(g divides s')$）化简，再应用求和交换律（P12、P13）将关于 $g$ 的求和移至最内层：
+  $
+    bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s] & = sum_(g in Gamma) g thin p(g divides s) = sum_(g in Gamma) g sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) thin #mhlb($p(g divides s', r, a, s)$) \
+    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) underbrace(sum_(g in Gamma) g thin #mhlb($p(g divides s')$), = thin bb(E)_(G_(t + 1)) [G_(t + 1) divides S_(t + 1) = s'] thin = thin v_pi (s')) \
+    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S)) (sum_(r in cal(R)) p(s', r divides s, a)) #mhlg($v_pi (s')$) = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$) .
+  $
++ #strong[合并并提取外层策略加权公因式]：把第 2 步与第 3 步的结果合入第 1 步，并对有限动作集求和提取外层公因式 $sum_(a in cal(A)) pi(a divides s)$：
+  $
+    v_pi (s) & = sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(a in cal(A)) #mhl($pi(a divides s)$) sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$) \
+    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) [sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_pi (s')$)] . #h(1.5em) square.filled.medium
+  $
 
 === 动作价值的展开递推（$q_pi arrow.r q_pi$）
 #strong[定理 4.4（动作价值贝尔曼方程的展开形式）] <thm-4.4> 对任意固定策略 $pi$ 及状态-动作对 $(s, a) in cal(S) times cal(A)$，有：
@@ -881,11 +908,267 @@ $
   #eqbox([$ q_pi (s, a) = sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) sum_(a' in cal(A)) #mhl($pi(a' divides s')$) #mhlg($q_pi (s', a')$), quad forall (s, a) in cal(S) times cal(A) $])
 $ <eq-exp-explicit-qq>
 
-#strong[证明]：在#link(<thm-4.2>)[定理 4.2]（@eq-exp-explicit-qv）右端，利用#link(<thm-4.1>)[定理 4.1] 将下一状态价值 $v_pi (s')$ 展开为下一时刻动作 $a'$ 的加权平均 $v_pi (s') = sum_(a' in cal(A)) #mhl($pi(a' divides s')$) #mhlg($q_pi (s', a')$)$，代入即得 @eq-exp-explicit-qq。$square.filled.medium$
+#strong[证明]：（提醒：从两层单步桥接复合的视角看，在#link(<thm-4.2>)[定理 4.2] 右端用#link(<thm-4.1>)[定理 4.1] 展开后继状态价值 $v_pi (s')$ 可直观对应本式。）下面不依赖定理 4.1 与定理 4.2，直接从动作价值定义（@eq-q-def）出发给出自闭环完整证明：
++ #strong[拆分一步即时奖励与未来回报期望]：由#link(<def-1.3>)[定义 1.3]、#link(<prop-1.1>)[命题 1.1] 与#link(<lem-1>)[引理 1]，并按条件期望定义（P7）写出即时奖励项：
+  $
+    q_pi (s, a) & eq.dot bb(E)_(G_t) [G_t divides S_t = s, A_t = a] = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] + gamma thin bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s, A_t = a] \
+    & = sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(g in Gamma) g thin p(g divides s, a) .
+  $
++ #strong[引入后继转移 $(s', r)$ 与后继动作 $a'$ 展开 $p(g divides s, a)$]：在公共条件 $(S_t = s, A_t = a)$ 下，引入中间变量 $(S_(t + 1) = s', R_(t + 1) = r)$ 与后继动作 $(A_(t + 1) = a')$ 应用多变量条件全概率公式（@eq-p5-multi）：
+  $
+    p(g divides s, a) = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) sum_(a' in cal(A)) #mhlb($p(a' divides s', r, s, a) thin p(g divides s', a', r, s, a)$) .
+  $
+  由马尔可夫性（P14）与平稳策略定义，给定 $S_(t + 1) = s'$ 后，下一动作仅按 $pi(dot.op divides s')$ 采样，与 $(s, a, r)$ 条件独立，故 $p(a' divides s', r, s, a) = p(a' divides s') = pi(a' divides s')$；同理，给定 $(S_(t + 1) = s', A_(t + 1) = a')$ 后，未来回报 $G_(t + 1)$ 与历史 $(s, a, r)$ 条件独立（见#link(<lem-3>)[引理 3] 结论 C 的独立性条件），故 $p(g divides s', a', r, s, a) = p(g divides s', a')$。从而：
+  $
+    p(g divides s, a) = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) sum_(a' in cal(A)) #mhl($pi(a' divides s')$) thin #mhlb($p(g divides s', a')$) .
+  $
++ #strong[交换求和顺序、识别后继动作价值并合并]：将第 2 步的分布展开式合入第 1 步的第二项，应用交换律（P12、P13）将关于 $g$ 的求和移至最内层，利用#link(<def-1.3>)[定义 1.3]（平稳性保证时刻 $t + 1$ 成立）与边缘概率性质 $sum_(r in cal(R)) p(s', r divides s, a) = p(s' divides s, a)$（P1）：
+  $
+    sum_(g in Gamma) g thin p(g divides s, a) & = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) sum_(a' in cal(A)) #mhl($pi(a' divides s')$) underbrace(sum_(g in Gamma) g thin #mhlb($p(g divides s', a')$), = thin bb(E)_(G_(t + 1)) [G_(t + 1) divides S_(t + 1) = s', A_(t + 1) = a'] thin = thin q_pi (s', a')) \
+    & = sum_(s' in cal(S)) (sum_(r in cal(R)) p(s', r divides s, a)) sum_(a' in cal(A)) #mhl($pi(a' divides s')$) #mhlg($q_pi (s', a')$) = sum_(s' in cal(S)) p(s' divides s, a) sum_(a' in cal(A)) #mhl($pi(a' divides s')$) #mhlg($q_pi (s', a')$) .
+  $
+  将其与第 1 步的即时奖励项相加，得到：
+  $
+    q_pi (s, a) = sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) sum_(a' in cal(A)) #mhl($pi(a' divides s')$) #mhlg($q_pi (s', a')$) . #h(1.5em) square.filled.medium
+  $
+
+=== $v_pi$ 与 $q_pi$ 的树形转换图解
+综合#link(<thm-4.1>)[定理 4.1] 至#link(<thm-4.4>)[定理 4.4]，@fig-vq-conversion-tree 从单状态分支数值示例、马尔可夫轨迹几何含义以及两层概率展开树三个角度汇总了 $v_pi$ 与 $q_pi$ 的内在转换机理：
+- #strong[同态多分支平均与择优对比（上图）]：给定当前状态 $s$ 后，由马尔可夫性知此前历史轨迹不再影响未来回报；每个候选动作分支 $a_i$ 各自对应一个确定的期望回报 $q_pi (s, a_i)$。状态价值 $v_pi (s)$ 以策略概率 $pi(a_i divides s)$ 对全部候选分支做加权平均，而策略改进或最优控制则直接选取 $q_pi (s, a_i)$ 最大的动作分支（如图中 $a_3$）。
+- #strong[对偶的两层交替转换树（下图）]：$v_pi (s)$ 的展开树遵循“状态（蓝）$arrow.r^pi$ 动作（琥珀）$arrow.r^p$ 后继状态（蓝）”的交替结构，截断于第一层即为单步桥接式 @eq-exp-explicit-vq，完整展开两层即为自递推式 @eq-exp-explicit-vv；对称地，$q_pi (s, a)$ 的展开树遵循“动作（琥珀）$arrow.r^p$ 后继状态（蓝）$arrow.r^pi$ 后继动作（琥珀）”的交替结构，截断于第一层即为 @eq-exp-explicit-qv，展开两层即为 @eq-exp-explicit-qq。
+
+#figure(
+  {
+    set par(justify: false, leading: 0.5em)
+    let st-node(pos, body, ..args) = node(
+      pos,
+      text(size: 7.5pt, fill: ink-dark, body),
+      shape: rect,
+      corner-radius: 2.5pt,
+      fill: hl-blue-fill,
+      stroke: 0.85pt + hl-blue-stroke,
+      inset: 3.5pt,
+      ..args,
+    )
+    let act-node(pos, body, fill-c: hl-amber-fill, stroke-c: hl-amber-stroke, ..args) = node(
+      pos,
+      text(size: 7.5pt, fill: ink-dark, body),
+      shape: rect,
+      corner-radius: 7pt,
+      fill: fill-c,
+      stroke: 0.85pt + stroke-c,
+      inset: 3.5pt,
+      ..args,
+    )
+    let ruler-bracket(lbl, col: ink-dark) = stack(
+      dir: ttb,
+      spacing: 2.5pt,
+      box(
+        width: 100%,
+        height: 3.5pt,
+        stroke: (left: 0.6pt + muted, right: 0.6pt + muted, bottom: 0.6pt + muted),
+      ),
+      align(center, text(size: 6.6pt, fill: col, lbl)),
+    )
+    let card(body) = box(
+      width: 100%,
+      fill: luma(252),
+      stroke: 0.6pt + rule-table,
+      radius: 4pt,
+      inset: (x: 5.5pt, y: 6pt),
+      body,
+    )
+
+    grid(
+      columns: (1fr, 1fr),
+      column-gutter: 3.2mm,
+      row-gutter: 3.2mm,
+      // -------- 左上：单状态数值分支示例 --------
+      card[
+        #align(center, text(font: sans-font, size: 8pt, weight: "bold", fill: accent.darken(20%))[（a）状态 $s$ 下的动作分支与后继展开示例])
+        #v(3pt)
+        #align(center, diagram(
+          spacing: (15.5mm, 6.0mm),
+          edge-stroke: 0.75pt + accent,
+          node-inset: 0pt,
+          // 根状态 s
+          node((0, 1.42), text(size: 7pt, fill: hl-blue-stroke)[*$v_pi (s)$*], stroke: none),
+          st-node((0, 2.0), [$s$], width: 9mm),
+          // 三个动作节点（标签置于分叉外侧，避免与斜边相交）
+          node((0.88, -0.06), text(size: 6.7pt)[$q_pi (s, a_1) = 2.6$], stroke: none),
+          act-node((1, 0.5), [$a_1$], width: 9.5mm),
+          node((1.05, 1.44), text(size: 6.7pt)[$q_pi (s, a_2) = 1.7$], stroke: none),
+          act-node((1, 2.0), [$a_2$], width: 9.5mm),
+          act-node((1, 3.5), [*$a_3$*], fill-c: warn-soft, stroke-c: warn-stroke, width: 9.5mm),
+          node((1.05, 4.06), text(size: 6.7pt, fill: warn-stroke)[*$q_pi (s, a_3) = 4.3$*], stroke: none),
+          // a_1 的两个后继状态
+          node((2, -0.56), text(size: 6.7pt)[$v_pi (s'_1)$], stroke: none),
+          st-node((2, 0.0), [$s'_1$], width: 9.5mm),
+          st-node((2, 1.15), [$s'_2$], width: 9.5mm),
+          node((2, 1.71), text(size: 6.7pt)[$v_pi (s'_2)$], stroke: none),
+          // 省略号与最大回报标注
+          node((1.55, 2.0), text(size: 8pt, fill: muted)[$dots.h.c$], stroke: none),
+          node((1.85, 3.5), box(
+            fill: white,
+            stroke: 0.6pt + warn-stroke,
+            radius: 2pt,
+            inset: (x: 3.5pt, y: 2pt),
+            text(size: 6.5pt, fill: warn-stroke, weight: "bold")[期望回报最大],
+          ), stroke: none),
+          // 边
+          edge((0, 2.0), (1, 0.5), "->", text(size: 6.4pt)[$pi(a_1 divides s)$], label-side: left, label-angle: auto, label-sep: 1.8pt),
+          edge((0, 2.0), (1, 2.0), "->", text(size: 6.4pt)[$pi(a_2 divides s)$], label-side: left, label-pos: 0.45, label-sep: 1.8pt),
+          edge((0, 2.0), (1, 3.5), "->", text(size: 6.4pt)[$pi(a_3 divides s)$], label-side: right, label-angle: auto, label-sep: 1.8pt),
+          edge((1, 0.5), (2, 0.0), "->", text(size: 6.1pt)[$r_1, p(s'_1 divides s, a_1)$], label-side: left, label-angle: auto, label-sep: 1.8pt),
+          edge((1, 0.5), (2, 1.15), "->", text(size: 6.1pt)[$r_2, p(s'_2 divides s, a_1)$], label-side: right, label-angle: auto, label-sep: 1.8pt),
+        ))
+      ],
+      // -------- 右上：马尔可夫轨迹视角 --------
+      card[
+        #align(center, text(font: sans-font, size: 8pt, weight: "bold", fill: accent.darken(20%))[（b）马尔可夫轨迹视角下 $v_pi$ 与 $q_pi$ 的物理含义])
+        #v(3pt)
+        #align(center, diagram(
+          spacing: (15.5mm, 6.6mm),
+          edge-stroke: 0.8pt + accent,
+          node-inset: 0pt,
+          node((0, 1.4), [], width: 1pt, stroke: none),
+          node((1, 0.88), text(size: 6.7pt)[当前状态], stroke: none),
+          st-node((1, 1.5), [$s$], width: 8.5mm),
+          // 虚线终点锚点与右侧数值标签分离，防止箭头压字
+          node((1.95, 0.2), [], width: 1pt, height: 1pt, stroke: none),
+          node((1.95, 1.5), [], width: 1pt, height: 1pt, stroke: none),
+          node((1.95, 2.8), [], width: 1pt, height: 1pt, stroke: none),
+          node((2.36, 0.2), text(size: 6.7pt)[$q_pi = 2.6$], stroke: none),
+          node((2.36, 1.5), text(size: 6.7pt)[$q_pi = 1.7$], stroke: none),
+          node((2.36, 2.8), text(size: 6.7pt, fill: warn-stroke)[*$q_pi = 4.3$*], stroke: none),
+          // 历史实线双轨
+          edge((0, 1.4), (1, 1.5), "==>", bend: -6deg, stroke: 0.75pt + ink-dark),
+          node((0.46, 2.08), text(size: 6.4pt, fill: muted)[已发生历史轨迹 \ （给定 $s$ 后阻断）], stroke: none),
+          // 未来候选动作虚线分支
+          edge((1, 1.5), (1.95, 0.2), "-->", text(size: 6.7pt)[$a_1$], bend: -15deg, label-pos: 0.62, label-side: left, label-sep: 1.8pt, stroke: (paint: accent, thickness: 0.85pt, dash: "dashed")),
+          edge((1, 1.5), (1.95, 1.5), "-->", text(size: 6.7pt)[$a_2$], label-pos: 0.62, label-side: left, label-sep: 1.5pt, stroke: (paint: accent, thickness: 0.85pt, dash: "dashed")),
+          edge((1, 1.5), (1.95, 2.8), "-->", text(size: 6.7pt, fill: warn-stroke)[*$a_3$*], bend: 15deg, label-pos: 0.62, label-side: right, label-sep: 1.8pt, stroke: (paint: warn-stroke, thickness: 1.05pt, dash: "dashed")),
+          node((1.32, 3.48), box(
+            fill: white,
+            stroke: 0.6pt + warn-stroke,
+            radius: 2pt,
+            inset: (x: 4pt, y: 2pt),
+            text(size: 6.5pt, fill: warn-stroke, weight: "bold")[选该分支继续交互的期望回报最大],
+          ), stroke: none),
+        ))
+        #v(3pt)
+        #align(center, text(size: 6.6pt, fill: muted)[$v_pi (s)$ 按 $pi(a divides s)$ 对各分支平均；$q_pi (s, a)$ 度量单条分支期望回报])
+      ],
+      // -------- 左下：v_pi 的转换图 --------
+      card[
+        #align(center, text(font: sans-font, size: 8.2pt, weight: "bold", fill: accent.darken(20%))[（c）状态价值 $v_pi (s)$ 的两层转换图])
+        #v(3pt)
+        #align(center, diagram(
+          spacing: (16.2mm, 5.8mm),
+          edge-stroke: 0.75pt + accent,
+          node-inset: 0pt,
+          // 第 0 列：状态 s
+          node((0, 1.62), text(size: 6.8pt, fill: hl-blue-stroke)[*$v_pi (s)$*], stroke: none),
+          st-node((0, 2.18), [$s$], width: 8.5mm),
+          // 第 1 列：动作 a_1（标签在上外侧）, a_2（标签在下外侧）
+          node((0.96, 0.36), text(size: 6.6pt, fill: hl-amber-stroke)[$q_pi (s, a_1)$], stroke: none),
+          act-node((1, 0.92), [$a_1$], width: 9mm),
+          act-node((1, 3.44), [$a_2$], width: 9mm),
+          node((0.96, 4.02), text(size: 6.6pt, fill: hl-amber-stroke)[$q_pi (s, a_2)$], stroke: none),
+          // 第 2 列：后继状态 s'_11..s'_22（间距 1.45 * 5.8mm = 8.4mm，标签偏移 -0.56 保足净空）
+          node((2, -0.56), text(size: 6.4pt)[$v_pi (s'_(1 1))$], stroke: none),
+          st-node((2, 0.0), [$s'_(1 1)$], width: 9.5mm),
+          node((2, 0.89), text(size: 6.4pt)[$v_pi (s'_(1 2))$], stroke: none),
+          st-node((2, 1.45), [$s'_(1 2)$], width: 9.5mm),
+          node((2, 2.34), text(size: 6.4pt)[$v_pi (s'_(2 1))$], stroke: none),
+          st-node((2, 2.9), [$s'_(2 1)$], width: 9.5mm),
+          node((2, 3.79), text(size: 6.4pt)[$v_pi (s'_(2 2))$], stroke: none),
+          st-node((2, 4.35), [$s'_(2 2)$], width: 9.5mm),
+          // 策略层边
+          edge((0, 2.18), (1, 0.92), "->", text(size: 6.3pt)[$pi(a_1 divides s)$], label-side: left, label-angle: auto, label-sep: 1.6pt),
+          edge((0, 2.18), (1, 3.44), "->", text(size: 6.3pt)[$pi(a_2 divides s)$], label-side: right, label-angle: auto, label-sep: 1.6pt),
+          // 环境层边
+          edge((1, 0.92), (2, 0.0), "->", text(size: 5.8pt)[$p(s'_(1 1), r_(1 1) divides s, a_1)$], label-side: left, label-angle: auto, label-sep: 1.5pt),
+          edge((1, 0.92), (2, 1.45), "->", text(size: 5.8pt)[$p(s'_(1 2), r_(1 2) divides s, a_1)$], label-side: right, label-angle: auto, label-sep: 1.5pt),
+          edge((1, 3.44), (2, 2.9), "->", text(size: 5.8pt)[$p(s'_(2 1), r_(2 1) divides s, a_2)$], label-side: left, label-angle: auto, label-sep: 1.5pt),
+          edge((1, 3.44), (2, 4.35), "->", text(size: 5.8pt)[$p(s'_(2 2), r_(2 2) divides s, a_2)$], label-side: right, label-angle: auto, label-sep: 1.5pt),
+        ))
+        #v(3pt)
+        #grid(
+          columns: (11mm, 1fr, 12mm, 1.25fr, 11mm),
+          column-gutter: 1pt,
+          ruler-bracket([*$v_pi (s)$*], col: hl-blue-stroke),
+          ruler-bracket([动作概率], col: muted),
+          ruler-bracket([*$q_pi (s, a)$*], col: hl-amber-stroke),
+          ruler-bracket([转移概率与奖励], col: muted),
+          ruler-bracket([*$v_pi (s')$*], col: hl-blue-stroke),
+        )
+        #v(3pt)
+        #line(length: 100%, stroke: 0.4pt + rule-light)
+        #v(2.5pt)
+        #align(center, text(size: 7.4pt)[
+          $v_pi (s) = sum_(a in cal(A)) #mhl($pi(a divides s)$) thin #mhlg($q_pi (s, a)$)$ #h(0.4em) #text(size: 6.6pt, fill: muted)[（再展一层得 @eq-exp-explicit-vv）]
+        ])
+      ],
+      // -------- 右下：q_pi 的转换图 --------
+      card[
+        #align(center, text(font: sans-font, size: 8.2pt, weight: "bold", fill: accent.darken(20%))[（d）动作价值 $q_pi (s, a)$ 的两层转换图])
+        #v(3pt)
+        #align(center, diagram(
+          spacing: (16.2mm, 5.8mm),
+          edge-stroke: 0.75pt + accent,
+          node-inset: 0pt,
+          // 第 0 列：动作 (s, a)
+          node((0, 1.62), text(size: 6.8pt, fill: hl-amber-stroke)[*$q_pi (s, a)$*], stroke: none),
+          act-node((0, 2.18), [$a$], width: 8.5mm),
+          // 第 1 列：后继状态 s'_1（标签在上外侧）, s'_2（标签在下外侧）
+          node((0.96, 0.36), text(size: 6.6pt, fill: hl-blue-stroke)[$v_pi (s'_1)$], stroke: none),
+          st-node((1, 0.92), [$s'_1$], width: 9mm),
+          st-node((1, 3.44), [$s'_2$], width: 9mm),
+          node((0.96, 4.02), text(size: 6.6pt, fill: hl-blue-stroke)[$v_pi (s'_2)$], stroke: none),
+          // 第 2 列：后继动作 a'_11..a'_22
+          node((2, -0.56), text(size: 6.4pt)[$q_pi (s'_1, a'_(1 1))$], stroke: none),
+          act-node((2, 0.0), [$a'_(1 1)$], width: 9.5mm),
+          node((2, 0.89), text(size: 6.4pt)[$q_pi (s'_1, a'_(1 2))$], stroke: none),
+          act-node((2, 1.45), [$a'_(1 2)$], width: 9.5mm),
+          node((2, 2.34), text(size: 6.4pt)[$q_pi (s'_2, a'_(2 1))$], stroke: none),
+          act-node((2, 2.9), [$a'_(2 1)$], width: 9.5mm),
+          node((2, 3.79), text(size: 6.4pt)[$q_pi (s'_2, a'_(2 2))$], stroke: none),
+          act-node((2, 4.35), [$a'_(2 2)$], width: 9.5mm),
+          // 环境层边
+          edge((0, 2.18), (1, 0.92), "->", text(size: 6.0pt)[$p(s'_1, r_1 divides s, a)$], label-side: left, label-angle: auto, label-sep: 1.6pt),
+          edge((0, 2.18), (1, 3.44), "->", text(size: 6.0pt)[$p(s'_2, r_2 divides s, a)$], label-side: right, label-angle: auto, label-sep: 1.6pt),
+          // 后继策略层边
+          edge((1, 0.92), (2, 0.0), "->", text(size: 6.0pt)[$pi(a'_(1 1) divides s'_1)$], label-side: left, label-angle: auto, label-sep: 1.5pt),
+          edge((1, 0.92), (2, 1.45), "->", text(size: 6.0pt)[$pi(a'_(1 2) divides s'_1)$], label-side: right, label-angle: auto, label-sep: 1.5pt),
+          edge((1, 3.44), (2, 2.9), "->", text(size: 6.0pt)[$pi(a'_(2 1) divides s'_2)$], label-side: left, label-angle: auto, label-sep: 1.5pt),
+          edge((1, 3.44), (2, 4.35), "->", text(size: 6.0pt)[$pi(a'_(2 2) divides s'_2)$], label-side: right, label-angle: auto, label-sep: 1.5pt),
+        ))
+        #v(3pt)
+        #grid(
+          columns: (11mm, 1.2fr, 11mm, 1fr, 12.5mm),
+          column-gutter: 1pt,
+          ruler-bracket([*$q_pi (s, a)$*], col: hl-amber-stroke),
+          ruler-bracket([转移概率与奖励], col: muted),
+          ruler-bracket([*$v_pi (s')$*], col: hl-blue-stroke),
+          ruler-bracket([动作概率], col: muted),
+          ruler-bracket([*$q_pi (s', a')$*], col: hl-amber-stroke),
+        )
+        #v(3pt)
+        #line(length: 100%, stroke: 0.4pt + rule-light)
+        #v(2.5pt)
+        #align(center, text(size: 7.4pt)[
+          $q_pi (s, a) = sum_(s', r) p(s', r divides s, a) [r + gamma #mhlg($v_pi (s')$)]$ #h(0.3em) #text(size: 6.6pt, fill: muted)[（再展得 @eq-exp-explicit-qq）]
+        ])
+      ],
+    )
+  },
+  caption: [状态价值函数 $v_pi$ 与动作价值函数 $q_pi$ 的关系与两层展开转换图：（a）与（b）展示单状态下候选动作分支的期望加权与贪心最大回报分支；（c）与（d）对称展示 $v_pi (s)$（蓝—琥珀—蓝）与 $q_pi (s, a)$（琥珀—蓝—琥珀）的单步桥接及两层自递推结构],
+) <fig-vq-conversion-tree>
 
 #divider()
 
-== 显式展开形式的三种常见等价写法
+== 展开形式的三种等价写法
 <sec-explicit-variants>
 在不同强化学习教材与文献中，贝尔曼方程的显式展开式常根据环境一步转移与奖励分布的边缘化程度写成以下三种等价形式（完整对照见 @tab-bellman-exp-variants）：
 
@@ -934,7 +1217,7 @@ $ <eq-exp-explicit-qq>
 
 #divider()
 
-== 常见误区辨析：马尔可夫性下为何 $p(g divides s) eq.not p(g)$
+== 常见误区：为何 $p(g divides s) eq.not p(g)$
 <sec-misconception-pg>
 在阅读 4.2 节的底层推导时，初学者常会产生如下疑问：既然在推导中利用马尔可夫性声称“未来回报 $G_(t + 1)$（取值为 $g$）不依赖于时刻 $t$ 的状态 $s$”，从而将 $p(g divides s', r, a, s)$ 写为 $p(g divides s')$，那么为何不能在一开始就直接认为 $p(g divides s) = p(g)$？
 
@@ -990,7 +1273,7 @@ $ <eq-pg-vs-pgs>
 // ============================================================
 //  第 5 章：贝尔曼最优方程：从策略空间最大化到单步贪心递推
 // ============================================================
-= 贝尔曼最优方程：从策略空间最大化到单步贪心递推
+= 贝尔曼最优方程
 <sec-bellman-opt>
 #link(<sec-bellman-exp-cond>)[第 3 章]与#link(<sec-bellman-exp-explicit>)[第 4 章]针对#strong[任意固定策略] $pi$ 推导了贝尔曼期望方程。强化学习的核心控制目标是寻找能获得最大期望回报的#strong[最优策略] $pi_star$。本章从最优价值函数的定义出发，结合贝尔曼期望方程与不动点理论，推导最优价值函数 $v_star$ 与 $q_star$ 满足的四条#strong[贝尔曼最优方程]。
 
@@ -1015,7 +1298,7 @@ $ <eq-opt-def>
 
 #divider()
 
-== 贝尔曼最优方程（条件期望形式）
+== 条件期望形式
 <sec-opt-cond>
 与#link(<sec-bellman-exp-cond>)[第 3 章]的四条贝尔曼期望方程（@tab-bellman-exp-cond）一一对应，最优价值函数 $v_star$ 与 $q_star$ 之间同样满足四条条件期望形式的贝尔曼最优方程（见 @tab-bellman-opt-cond），其回溯树结构与期望方程的对比见 @fig-expectation-vs-optimality。
 
@@ -1075,55 +1358,183 @@ $ <eq-opt-def>
   caption: [贝尔曼期望回溯树（线性加权算子 $cal(T)^pi$）与贝尔曼最优回溯树（非线性最大化算子 $cal(T)^star$）对比],
 ) <fig-expectation-vs-optimality>
 
-=== 状态价值关于动作价值的最优方程（$v_star arrow.r q_star$）
+=== $v_star arrow.r q_star$ 最优方程
 #strong[定理 5.1（$v_star$ 关于 $q_star$ 的贝尔曼最优方程）] <thm-5.1> 对任意状态 $s in cal(S)$，最优状态价值等于该状态下最优动作价值关于动作 $a in cal(A)$ 的最大值：
 
 $ #eqbox([$ v_star (s) = #mhl($max_(a in cal(A))$) #mhlg($q_star (s, a)$), quad forall s in cal(S) $]) $ <eq-opt-cond-vq>
 
-#strong[证明]：从定义 $v_star (s) eq.dot max_pi v_pi (s)$（@eq-opt-def）出发，代入#link(<thm-3.1>)[定理 3.1] / #link(<thm-4.1>)[定理 4.1]：
-$
-  v_star (s) & eq.dot max_pi v_pi (s) = max_pi sum_(a in cal(A)) pi(a divides s) q_pi (s, a) \
-  & = max_(pi(dot.op divides s)) sum_(a in cal(A)) pi(a divides s) #mhlb($max_pi q_pi (s, a)$) quad #[（由#link(<fact-f1>)[事实 F1]、#link(<fact-f2>)[事实 F2]，后续时刻取最优策略 $pi_star$）] \
-  & = max_(pi(dot.op divides s)) sum_(a in cal(A)) pi(a divides s) #mhlg($q_star (s, a)$) = #mhl($max_(a in cal(A))$) #mhlg($q_star (s, a)$) . #h(1.5em) square.filled.medium
-$
-（注：因 $pi(a divides s) gt.eq 0$ 且 $sum_(a in cal(A)) pi(a divides s) = 1$，概率分布加权平均不超过最大项 $max_a q_star (s, a)$；当 $pi(dot.op divides s)$ 将全部概率赋予贪心动作 $a^star in arg max_(a in cal(A)) q_star (s, a)$ 时取等。）
+#strong[证明]：直接从最优价值定义（@eq-opt-def）与价值函数原始定义（@eq-v-def、@eq-q-def）出发，通过上下界双向夹逼完成自闭环证明：
++ #strong[展开任意固定策略下 $v_pi$ 与 $q_pi$ 的关系]：对任意策略 $pi$ 与状态 $s in cal(S)$，由#link(<def-1.2>)[定义 1.2]、#link(<lem-2>)[引理 2]（引入当前动作 $A_t$）、条件期望定义（P7）及#link(<def-1.3>)[定义 1.3]（提醒：此即#link(<thm-3.1>)[定理 3.1] 与#link(<thm-4.1>)[定理 4.1] 的桥接式）：
+  $
+    v_pi (s) & eq.dot bb(E)_(G_t) [G_t divides S_t = s] = bb(E)_(A_t) [bb(E)_(G_t) [G_t divides S_t = s, #mhlb($A_t$)] thin divides thin S_t = s] \
+    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) thin bb(E)_(G_t) [G_t divides S_t = s, A_t = a] = sum_(a in cal(A)) #mhl($pi(a divides s)$) thin #mhlg($q_pi (s, a)$) .
+  $
++ #strong[证上界不等式（$v_star (s) lt.eq max_(a in cal(A)) q_star (s, a)$）]：对任意策略 $pi$ 与动作 $a in cal(A)$，由#link(<fact-f1>)[事实 F1]（@eq-fact-f1）有 $q_pi (s, a) lt.eq q_star (s, a) lt.eq max_(a' in cal(A)) q_star (s, a')$。结合 $pi(a divides s) gt.eq 0$ 与归一性 $sum_(a in cal(A)) pi(a divides s) = 1$：
+  $
+    v_pi (s) = sum_(a in cal(A)) pi(a divides s) thin q_pi (s, a) lt.eq (sum_(a in cal(A)) pi(a divides s)) max_(a' in cal(A)) q_star (s, a') = #mhl($max_(a in cal(A))$) #mhlg($q_star (s, a)$) .
+  $
+  因上式右端不依赖于策略 $pi$，对左端关于全体策略取最大值，得 $v_star (s) = max_pi v_pi (s) lt.eq max_(a in cal(A)) q_star (s, a)$。
++ #strong[证下界不等式（$v_star (s) gt.eq max_(a in cal(A)) q_star (s, a)$）并合并]：由#link(<fact-f2>)[事实 F2]（@eq-fact-f2），取在所有状态与动作上同时达到最优价值的策略 $pi_star$（满足 $v_(pi_star) = v_star$ 与 $q_(pi_star) = q_star$）。因有限动作集 $cal(A)$ 非空，对每个状态 $u in cal(S)$ 任取贪心动作 $a^star (u) in arg max_(a in cal(A)) q_star (u, a)$，构造确定性平稳策略 $tilde(pi)(a divides u) eq.dot bb(1)[a = a^star (u)]$。在策略 $pi_star$ 下对 $q_(pi_star) (u, a^star (u))$ 展开一步回报递推（由#link(<prop-1.1>)[命题 1.1]、#link(<lem-1>)[引理 1]、#link(<lem-2>)[引理 2] 引入 $S_(t + 1)$ 及#link(<lem-3>)[引理 3] 结论 B）：
+  $
+    max_(a in cal(A)) q_star (u, a) & = q_(pi_star) (u, a^star (u)) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_(pi_star) (S_(t + 1)) divides S_t = u, A_t = a^star (u)] \
+    & = bb(E)_(tilde(pi)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = u] .
+  $
+  结合第 2 步已证关系 $v_star (S_(t + 1)) lt.eq max_(a' in cal(A)) q_star (S_(t + 1), a')$，沿策略 $tilde(pi)$ 的轨迹对后继状态 $S_(t + 1), dots.h, S_(t + K - 1)$ 递推应用上式 $K$ 次（由条件期望单调性 P8、#link(<lem-2>)[引理 2] 与马尔可夫性 P14）：
+  $
+    max_(a in cal(A)) q_star (s, a) & = bb(E)_(tilde(pi)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = s] \
+    & lt.eq bb(E)_(tilde(pi)) [R_(t + 1) + gamma bb(E)_(tilde(pi)) [R_(t + 2) + gamma v_star (S_(t + 2)) divides S_(t + 1)] thin divides thin S_t = s] \
+    & lt.eq dots.h.c lt.eq bb(E)_(tilde(pi)) [sum_(k = 0)^(K - 1) gamma^k R_(t + k + 1) + gamma^K v_star (S_(t + K)) divides S_t = s] .
+  $
+  令 $K arrow.r oo$（持续性任务 $gamma in [0, 1)$ 下由 @eq-return-bound 知 $|v_star (S_(t + K))| lt.eq frac(R_max, 1 - gamma)$，故余项 $gamma^K bb(E)_(tilde(pi)) [v_star (S_(t + K)) divides S_t = s] arrow.r 0$；分幕任务 $T < oo$ 取 $K = T - t$ 时余项恒为 $0$），由性质 P13 知右端极限等于 $bb(E)_(tilde(pi)) [G_t divides S_t = s] = v_(tilde(pi)) (s)$。再由最优状态价值定义 $v_(tilde(pi)) (s) lt.eq max_pi v_pi (s) = v_star (s)$，联立第 2 步上界夹逼得：
+  $
+    v_star (s) = #mhl($max_(a in cal(A))$) #mhlg($q_star (s, a)$) . #h(2em) square.filled.medium
+  $
 
-=== 动作价值关于状态价值的最优方程（$q_star arrow.r v_star$）
+=== $q_star arrow.r v_star$ 最优方程
 #strong[定理 5.2（$q_star$ 关于 $v_star$ 的贝尔曼最优方程）] <thm-5.2> 对任意状态-动作对 $(s, a) in cal(S) times cal(A)$，最优动作价值函数满足：
 
 $
   #eqbox([$ q_star (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [#mhl($R_(t + 1)$) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a], quad forall (s, a) in cal(S) times cal(A) $])
 $ <eq-opt-cond-qv>
 
-#strong[证明]：从定义 $q_star (s, a) eq.dot max_pi q_pi (s, a)$ 出发，代入#link(<thm-3.2>)[定理 3.2]（@eq-bellman-exp-qv）：
-$
-  q_star (s, a) & eq.dot max_pi q_pi (s, a) = max_pi bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_pi (S_(t + 1)) divides S_t = s, A_t = a] \
-  & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlb($max_pi v_pi (S_(t + 1))$) divides S_t = s, A_t = a] quad #[（由#link(<fact-f1>)[事实 F1]、#link(<fact-f2>)[F2] 移入 $max_pi$）] \
-  & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] . #h(1.5em) square.filled.medium
-$
-（注：给定 $S_t = s, A_t = a$ 后，一步转移 $(S_(t + 1), R_(t + 1)) tilde.op p(dot.op, dot.op divides s, a)$ 仅由环境决定，与策略无关，故 $max_pi$ 只作用于后继价值 $v_pi (S_(t + 1))$。）
+#strong[证明]：直接从最优动作价值定义 $q_star (s, a) eq.dot max_pi q_pi (s, a)$（@eq-opt-def）与动作价值原始定义（@eq-q-def）出发证明：
++ #strong[展开任意固定策略下 $q_pi$ 的一步环境递推]：对任意策略 $pi$ 与 $(s, a) in cal(S) times cal(A)$，由#link(<def-1.3>)[定义 1.3]、#link(<prop-1.1>)[命题 1.1]、#link(<lem-1>)[引理 1]、#link(<lem-2>)[引理 2]（引入 $S_(t + 1)$）与#link(<lem-3>)[引理 3] 结论 B（提醒：此即#link(<thm-3.2>)[定理 3.2] 的单步桥接式）：
+  $
+    q_pi (s, a) & eq.dot bb(E)_(G_t) [G_t divides S_t = s, A_t = a] = bb(E)_(R_(t + 1), G_(t + 1)) [R_(t + 1) + gamma G_(t + 1) divides S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] \
+    & #h(1.5em) + gamma thin bb(E)_(S_(t + 1)) [bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s, A_t = a, #mhlb($S_(t + 1)$)] thin divides thin S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_pi (S_(t + 1))$) divides S_t = s, A_t = a] .
+  $
++ #strong[证上界不等式（$lt.eq$）]：给定 $(S_t = s, A_t = a)$ 后，一步转移 $(R_(t + 1), S_(t + 1)) tilde.op p(dot.op, dot.op divides s, a)$ 仅由环境模型决定，与策略 $pi$ 无关。对任意策略 $pi$，由#link(<fact-f1>)[事实 F1] 知 $v_pi (S_(t + 1)) lt.eq v_star (S_(t + 1))$；因 $gamma gt.eq 0$，由条件期望单调性（P8）与#link(<lem-1>)[引理 1] 得：
+  $
+    q_pi (s, a) lt.eq bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] .
+  $
+  对左端关于全体策略 $pi$ 取最大值，得 $q_star (s, a) = max_pi q_pi (s, a) lt.eq bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = s, A_t = a]$。
++ #strong[证下界不等式（$gt.eq$）并合并]：由#link(<fact-f2>)[事实 F2]（@eq-fact-f2），存在最优策略 $pi_star$ 对所有后继状态 $s' in cal(S)$ 满足 $v_(pi_star) (s') = v_star (s')$。由于动作价值的条件事件 ${S_t = s, A_t = a}$ 已将首步动作固定为 $a$，在第 1 步关系式中取 $pi = pi_star$ 并结合最大值定义 $q_star (s, a) = max_pi q_pi (s, a) gt.eq q_(pi_star) (s, a)$，有：
+  $
+    q_star (s, a) & gt.eq q_(pi_star) (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_(pi_star) (S_(t + 1)) divides S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] .
+  $
+  联立第 2 步与第 3 步的双向不等式，证得：
+  $
+    q_star (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [#mhl($R_(t + 1)$) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] . #h(1.5em) square.filled.medium
+  $
 
-=== 状态价值的自递推最优方程（$v_star arrow.r v_star$）
+=== $v_star arrow.r v_star$ 自递推方程
 #strong[定理 5.3（状态价值的贝尔曼最优方程）] <thm-5.3> 对任意状态 $s in cal(S)$，最优状态价值函数满足：
 
 $
   #eqbox([$ v_star (s) = #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a], quad forall s in cal(S) $])
 $ <eq-opt-cond-vv>
 
-#strong[证明]：将#link(<thm-5.2>)[定理 5.2]（@eq-opt-cond-qv）代入#link(<thm-5.1>)[定理 5.1]（@eq-opt-cond-vq）右端的 $q_star (s, a)$，立得 @eq-opt-cond-vv。$square.filled.medium$
+#strong[证明]：（提醒：从单步最优桥接复合的视角看，把#link(<thm-5.2>)[定理 5.2]（@eq-opt-cond-qv）的 $q_star (s, a)$ 表达式合入#link(<thm-5.1>)[定理 5.1]（@eq-opt-cond-vq）右端可直观对应本式。）下面不调用定理 5.1 与定理 5.2，直接从最优状态价值定义 $v_star (s) eq.dot max_pi v_pi (s)$（@eq-opt-def）与状态价值原始定义（@eq-v-def）出发给出自闭环完整证明：
++ #strong[对任意固定策略 $pi$ 从定义展开一步自递推关系]：任取策略 $pi$ 与状态 $s in cal(S)$，由#link(<def-1.2>)[定义 1.2]（@eq-v-def）与#link(<prop-1.1>)[命题 1.1]（$G_t = R_(t + 1) + gamma G_(t + 1)$），先对 $v_pi (s)$ 应用#link(<lem-2>)[引理 2] 引入当前动作 $A_t$ 并按离散条件期望定义（P7）对 $a in cal(A)$ 展开，再对内层未来回报项应用#link(<lem-1>)[引理 1] 与#link(<lem-2>)[引理 2] 引入后继状态 $S_(t + 1)$：
+  $
+    v_pi (s) & eq.dot bb(E)_(G_t) [G_t divides S_t = s] = bb(E)_(A_t) [bb(E)_(R_(t + 1), G_(t + 1)) [R_(t + 1) + gamma G_(t + 1) divides S_t = s, #mhlb($A_t$)] thin divides thin S_t = s] \
+    & = sum_(a in cal(A)) #mhl($pi(a divides s)$) (bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] \
+    & #h(6.5em) + gamma thin bb(E)_(S_(t + 1)) [bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s, A_t = a, #mhlb($S_(t + 1)$)] thin divides thin S_t = s, A_t = a]) .
+  $
+  由#link(<lem-3>)[引理 3] 结论 B（@eq-lem-3b）消去内层期望中多余的历史条件 $(S_t = s, A_t = a)$ 得 $v_pi (S_(t + 1))$，再由边缘分布性质（P1）与#link(<lem-1>)[引理 1] 合并括号内两项期望：
+  $
+    v_pi (s) = sum_(a in cal(A)) #mhl($pi(a divides s)$) thin bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_pi (S_(t + 1))$) divides S_t = s, A_t = a] .
+  $
++ #strong[证上界不等式（$v_star (s) lt.eq$ 右端）]：对任意策略 $pi$，由#link(<fact-f1>)[事实 F1]（@eq-fact-f1）有 $v_pi (S_(t + 1)) lt.eq v_star (S_(t + 1))$。因 $gamma gt.eq 0$，由条件期望单调性（P8）与#link(<lem-1>)[引理 1]，对每个动作 $a in cal(A)$ 均有：
+  $
+    & bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_pi (S_(t + 1)) divides S_t = s, A_t = a] \
+    & lt.eq bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] \
+    & lt.eq #mhl($max_(a' in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a'] .
+  $
+  结合第 1 步关系式及策略分布的非负性 $pi(a divides s) gt.eq 0$、归一性 $sum_(a in cal(A)) pi(a divides s) = 1$：
+  $
+    v_pi (s) & lt.eq (sum_(a in cal(A)) pi(a divides s)) max_(a' in cal(A)) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = s, A_t = a'] \
+    & = #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] .
+  $
+  因右端与策略 $pi$ 无关，对左端关于所有策略 $pi$ 取最大值，得上界：
+  $
+    v_star (s) = max_pi v_pi (s) lt.eq #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] .
+  $
++ #strong[构造贪心平稳策略证下界不等式（$v_star (s) gt.eq$ 右端）并合并]：因有限动作集 $cal(A)$ 非空，对每个状态 $u in cal(S)$ 选取达到上式右端最大值的贪心动作：
+  $
+    a^star (u) in arg max_(a in cal(A)) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = u, A_t = a] ,
+  $
+  并定义确定性平稳策略 $tilde(pi)(a divides u) eq.dot bb(1)[a = a^star (u)]$。按策略 $tilde(pi)$ 的定义，第 2 步已证上界对任意状态 $u in cal(S)$ 可改写为单步不等式：
+  $
+    v_star (u) & lt.eq #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = u, A_t = a] \
+    & = bb(E)_(tilde(pi)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = u] .
+  $
+  在状态 $s$ 处取 $u = s$，并在策略 $tilde(pi)$ 诱导的轨迹上对后继状态 $S_(t + 1), S_(t + 2), dots.h$ 依次应用该单步不等式，结合条件期望单调性（P8）、全期望公式（#link(<lem-2>)[引理 2]）与马尔可夫性（P14）递推展开 $K$ 步（$K gt.eq 1$）：
+  $
+    #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = s, A_t = a] & = bb(E)_(tilde(pi)) [R_(t + 1) + gamma v_star (S_(t + 1)) divides S_t = s] \
+    & lt.eq bb(E)_(tilde(pi)) [R_(t + 1) + gamma bb(E)_(tilde(pi)) [R_(t + 2) + gamma v_star (S_(t + 2)) divides S_(t + 1)] thin divides thin S_t = s] \
+    & = bb(E)_(tilde(pi)) [R_(t + 1) + gamma R_(t + 2) + gamma^2 v_star (S_(t + 2)) divides S_t = s] \
+    & lt.eq dots.h.c lt.eq bb(E)_(tilde(pi)) [sum_(k = 0)^(K - 1) gamma^k R_(t + k + 1) + gamma^K v_star (S_(t + K)) divides S_t = s] .
+  $
+  令 $K arrow.r oo$（持续性任务 $gamma in [0, 1)$ 下由 @eq-return-bound 知 $|v_star (S_(t + K))| lt.eq frac(R_max, 1 - gamma)$，故余项 $gamma^K bb(E)_(tilde(pi)) [v_star (S_(t + K)) divides S_t = s] arrow.r 0$；分幕任务 $T < oo$ 取 $K = T - t$ 时余项恒为 $0$），由级数与期望交换律（P13）及#link(<def-1.2>)[定义 1.2]，上式右端收敛于策略 $tilde(pi)$ 的状态价值 $bb(E)_(tilde(pi)) [G_t divides S_t = s] = v_(tilde(pi)) (s)$。再由最优状态价值定义 $v_(tilde(pi)) (s) lt.eq max_pi v_pi (s) = v_star (s)$，得到下界：
+  $
+    #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] lt.eq v_(tilde(pi)) (s) lt.eq v_star (s) .
+  $
+  联立第 2 步上界与第 3 步下界，证得：
+  $
+    v_star (s) = #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] . #h(1.5em) square.filled.medium
+  $
 
-=== 动作价值的自递推最优方程（$q_star arrow.r q_star$）
+=== $q_star arrow.r q_star$ 自递推方程
 #strong[定理 5.4（动作价值的贝尔曼最优方程）] <thm-5.4> 对任意状态-动作对 $(s, a) in cal(S) times cal(A)$，最优动作价值函数满足：
 
 $
   #eqbox([$ q_star (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) divides S_t = s, A_t = a], quad forall (s, a) in cal(S) times cal(A) $])
 $ <eq-opt-cond-qq>
 
-#strong[证明]：对后继状态 $S_(t + 1)$ 应用#link(<thm-5.1>)[定理 5.1] 得 $v_star (S_(t + 1)) = max_(a' in cal(A)) q_star (S_(t + 1), a')$，将其代入#link(<thm-5.2>)[定理 5.2]（@eq-opt-cond-qv）右端，立得 @eq-opt-cond-qq。$square.filled.medium$
+#strong[证明]：（提醒：从单步最优桥接复合的视角看，对后继状态 $S_(t + 1)$ 应用#link(<thm-5.1>)[定理 5.1] 并合入#link(<thm-5.2>)[定理 5.2]（@eq-opt-cond-qv）右端可直观对应本式。）下面不调用定理 5.1 与定理 5.2，直接从最优动作价值定义 $q_star (s, a) eq.dot max_pi q_pi (s, a)$（@eq-opt-def）与动作价值原始定义（@eq-q-def）出发给出自闭环完整证明：
++ #strong[对任意固定策略 $pi$ 从定义展开一步动作自递推关系]：任取策略 $pi$ 与 $(s, a) in cal(S) times cal(A)$，由#link(<def-1.3>)[定义 1.3]（@eq-q-def）、#link(<prop-1.1>)[命题 1.1] 与#link(<lem-1>)[引理 1]，对未来回报项应用#link(<lem-2>)[引理 2] 引入后继状态与后继动作 $(S_(t + 1), A_(t + 1))$，并由#link(<lem-3>)[引理 3] 结论 C（@eq-lem-3c）消去历史条件 $(S_t = s, A_t = a)$：
+  $
+    q_pi (s, a) & eq.dot bb(E)_(G_t) [G_t divides S_t = s, A_t = a] = bb(E)_(R_(t + 1), G_(t + 1)) [R_(t + 1) + gamma G_(t + 1) divides S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] \
+    & #h(1.5em) + gamma thin bb(E)_(S_(t + 1), A_(t + 1)) [bb(E)_(G_(t + 1)) [G_(t + 1) divides S_t = s, A_t = a, #mhlb($S_(t + 1), A_(t + 1)$)] thin divides thin S_t = s, A_t = a] \
+    & = bb(E)_(R_(t + 1)) [R_(t + 1) divides S_t = s, A_t = a] + gamma thin bb(E)_(S_(t + 1), A_(t + 1)) [#mhlg($q_pi (S_(t + 1), A_(t + 1))$) divides S_t = s, A_t = a] .
+  $
+  对第二项再应用一次#link(<lem-2>)[引理 2]（外层保留 $S_(t + 1)$，内层对 $A_(t + 1)$ 求条件期望）：因在固定平稳策略 $pi$ 下给定 $S_(t + 1)$ 后 $A_(t + 1) tilde.op pi(dot.op divides S_(t + 1))$ 与 $(S_t, A_t, R_(t + 1))$ 条件独立（P14、P11），按性质 P7 将内层动作期望展开为对 $a' in cal(A)$ 的求和，并由 P1 与#link(<lem-1>)[引理 1] 同第一项合并：
+  $
+    q_pi (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma sum_(a' in cal(A)) #mhl($pi(a' divides S_(t + 1))$) #mhlg($q_pi (S_(t + 1), a')$) divides S_t = s, A_t = a] .
+  $
++ #strong[证上界不等式（$q_star (s, a) lt.eq$ 右端）]：对任意策略 $pi$ 及任意后继状态取值 $s' in cal(S)$、后继动作 $a' in cal(A)$，由#link(<fact-f1>)[事实 F1]（@eq-fact-f1）有 $q_pi (s', a') lt.eq q_star (s', a') lt.eq max_(tilde(a) in cal(A)) q_star (s', tilde(a))$。结合 $pi(a' divides S_(t + 1)) gt.eq 0$ 与 $sum_(a' in cal(A)) pi(a' divides S_(t + 1)) = 1$，对所有后继状态随机变量取值均有：
+  $
+    sum_(a' in cal(A)) pi(a' divides S_(t + 1)) thin q_pi (S_(t + 1), a') & lt.eq (sum_(a' in cal(A)) pi(a' divides S_(t + 1))) max_(tilde(a) in cal(A)) q_star (S_(t + 1), tilde(a)) \
+    & = #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) .
+  $
+  因 $gamma gt.eq 0$，且给定 $(S_t = s, A_t = a)$ 后一步环境转移分布 $p(s', r divides s, a)$ 与策略 $pi$ 无关，对第 1 步关系式应用条件期望单调性（P8）与#link(<lem-1>)[引理 1] 得：
+  $
+    q_pi (s, a) lt.eq bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) divides S_t = s, A_t = a] .
+  $
+  对左端关于所有策略 $pi$ 取最大值，得上界：
+  $
+    q_star (s, a) = max_pi q_pi (s, a) lt.eq bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) divides S_t = s, A_t = a] .
+  $
++ #strong[构造贪心平稳策略证下界不等式（$q_star (s, a) gt.eq$ 右端）并合并]：对每个状态 $u in cal(S)$ 选取贪心动作 $a^star (u) in arg max_(a' in cal(A)) q_star (u, a')$，定义确定性平稳策略 $tilde(pi)(a' divides u) eq.dot bb(1)[a' = a^star (u)]$。由 $a^star (u)$ 的取法与第 2 步已证上界，对任意状态 $u in cal(S)$ 有：
+  $
+    max_(a' in cal(A)) q_star (u, a') & = q_star (u, a^star (u)) \
+    & lt.eq bb(E)_(R_(t + 2), S_(t + 2)) [R_(t + 2) + gamma max_(a'' in cal(A)) q_star (S_(t + 2), a'') divides S_(t + 1) = u, A_(t + 1) = a^star (u)] .
+  $
+  考察从初始 $(S_t = s, A_t = a)$ 出发、自时刻 $t + 1$ 起遵循平稳策略 $tilde(pi)$ 的交互过程：因在策略 $tilde(pi)$ 下后继动作恒取 $A_(t + k) = a^star (S_(t + k))$（$k gt.eq 1$），即 $max_(a') q_star (S_(t + k), a') = q_star (S_(t + k), A_(t + k))$，沿时间步反复应用上述不等式并结合条件期望单调性（P8）、全期望公式（#link(<lem-2>)[引理 2]）与马尔可夫性（P14）递推展开 $K$ 步（$K gt.eq 1$）：
+  $
+    & bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) divides S_t = s, A_t = a] \
+    & = bb(E)_(tilde(pi)) [R_(t + 1) + gamma thin q_star (S_(t + 1), A_(t + 1)) divides S_t = s, A_t = a] \
+    & lt.eq bb(E)_(tilde(pi)) [R_(t + 1) + gamma bb(E)_(tilde(pi)) [R_(t + 2) + gamma thin q_star (S_(t + 2), A_(t + 2)) divides S_(t + 1), A_(t + 1)] thin divides thin S_t = s, A_t = a] \
+    & = bb(E)_(tilde(pi)) [R_(t + 1) + gamma R_(t + 2) + gamma^2 q_star (S_(t + 2), A_(t + 2)) divides S_t = s, A_t = a] \
+    & lt.eq dots.h.c lt.eq bb(E)_(tilde(pi)) [sum_(k = 0)^(K - 1) gamma^k R_(t + k + 1) + gamma^K q_star (S_(t + K), A_(t + K)) divides S_t = s, A_t = a] .
+  $
+  令 $K arrow.r oo$（持续性任务 $gamma in [0, 1)$ 下由 @eq-return-bound 知 $|q_star (S_(t + K), A_(t + K))| lt.eq frac(R_max, 1 - gamma)$，故余项趋于 $0$；分幕任务 $T < oo$ 取 $K = T - t$ 时余项恒为 $0$），由性质 P13 与#link(<def-1.3>)[定义 1.3]，右端极限等于策略 $tilde(pi)$ 的动作价值 $bb(E)_(tilde(pi)) [G_t divides S_t = s, A_t = a] = q_(tilde(pi)) (s, a)$。再由最优动作价值定义 $q_(tilde(pi)) (s, a) lt.eq max_pi q_pi (s, a) = q_star (s, a)$，得下界：
+  $
+    bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) divides S_t = s, A_t = a] lt.eq q_(tilde(pi)) (s, a) lt.eq q_star (s, a) .
+  $
+  联立第 2 步上界与第 3 步下界，证得：
+  $
+    q_star (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) divides S_t = s, A_t = a] . #h(1.5em) square.filled.medium
+  $
 
 #divider()
 
-== 贝尔曼最优方程（显式展开形式及等价写法）
+== 显式展开形式与等价写法
 <sec-opt-explicit>
 将 5.2 节四条条件期望最优方程中的环境转移期望按概率分布 $p(r divides s, a)$ 与 $p(s' divides s, a)$ 展开，即可直接导出四条显式展开形式的贝尔曼最优方程（汇总见 @tab-bellman-opt-explicit）。
 
@@ -1144,23 +1555,45 @@ $ <eq-opt-cond-qq>
   ),
 ) <tab-bellman-opt-explicit>
 
-- #strong[定理 5.5（$v_star arrow.r q_star$ 的展开形式）] <thm-5.5>：已在#link(<thm-5.1>)[定理 5.1] 中直接导出：
+- #strong[定理 5.5（$v_star arrow.r q_star$ 的展开形式）] <thm-5.5>：对任意状态 $s in cal(S)$，最优状态价值关于最优动作价值的离散展开形式为：
   $ #eqbox([$ v_star (s) = #mhl($max_(a in cal(A))$) #mhlg($q_star (s, a)$), quad forall s in cal(S) $]) $ <eq-opt-explicit-vq>
+  #strong[证明]：因策略层单步最大化不涉及环境转移期望，@eq-opt-explicit-vq 与#link(<thm-5.1>)[定理 5.1]（@eq-opt-cond-vq）在离散有限动作集 $cal(A)$ 下具有完全相同的显式表达式，其双向不等式自闭环推导见#link(<thm-5.1>)[定理 5.1] 证明。$square.filled.medium$
 
-- #strong[定理 5.6（$q_star arrow.r v_star$ 的展开形式）] <thm-5.6>：由 $q_star (s, a) eq.dot max_pi q_pi (s, a)$ 与#link(<thm-4.2>)[定理 4.2]（@eq-exp-explicit-qv），因 $p(s' divides s, a) gt.eq 0$ 与策略无关，并借助#link(<fact-f2>)[事实 F2]（同一最优策略 $pi_star$ 在所有后继状态上同时最优），将 $max_pi$ 移入求和号内可得：
+- #strong[定理 5.6（$q_star arrow.r v_star$ 的展开形式）] <thm-5.6>：对任意状态-动作对 $(s, a) in cal(S) times cal(A)$，有：
   $
     #eqbox([$ q_star (s, a) = sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_star (s')$), quad forall (s, a) in cal(S) times cal(A) $])
   $ <eq-opt-explicit-qv>
+  #strong[证明]：由#link(<thm-5.2>)[定理 5.2]（@eq-opt-cond-qv），给定 $(S_t = s, A_t = a)$ 时一步转移随机变量 $(S_(t + 1), R_(t + 1))$ 服从联合条件分布 $p(s', r divides s, a)$。按多重条件期望定义（P7、P10）将期望展开为有限双重和，并利用边缘分布性质（P1）分离即时奖励与后继状态求和：
+  $
+    q_star (s, a) & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] \
+    & = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) [r + gamma #mhlg($v_star (s')$)] \
+    & = sum_(r in cal(R)) underbrace((sum_(s' in cal(S)) p(s', r divides s, a)), = thin p(r divides s, a)) r + gamma sum_(s' in cal(S)) underbrace((sum_(r in cal(R)) p(s', r divides s, a)), = thin p(s' divides s, a)) #mhlg($v_star (s')$) \
+    & = sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_star (s')$) . #h(1.5em) square.filled.medium
+  $
 
-- #strong[定理 5.7（$v_star arrow.r v_star$ 的展开形式）] <thm-5.7>：将#link(<thm-5.6>)[定理 5.6]（@eq-opt-explicit-qv）代入#link(<thm-5.5>)[定理 5.5]（@eq-opt-explicit-vq），可得：
+- #strong[定理 5.7（$v_star arrow.r v_star$ 的展开形式）] <thm-5.7>：对任意状态 $s in cal(S)$，最优状态价值的显式自递推方程为：
   $
     #eqbox([$ v_star (s) = #mhl($max_(a in cal(A))$) [sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_star (s')$)], quad forall s in cal(S) $])
   $ <eq-opt-explicit-vv>
+  #strong[证明]：（提醒：从单步展开桥接复合的视角看，将#link(<thm-5.6>)[定理 5.6]（@eq-opt-explicit-qv）合入#link(<thm-5.5>)[定理 5.5]（@eq-opt-explicit-vq）可直观对应本式。）下面基于#link(<thm-5.3>)[定理 5.3]（@eq-opt-cond-vv）按一步环境转移分布给出完整展开推导：对每个固定动作 $a in cal(A)$，按性质 P7、P10 展开内层条件期望并由性质 P1 化为边缘概率：
+  $
+    v_star (s) & = #mhl($max_(a in cal(A))$) bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_star (S_(t + 1))$) divides S_t = s, A_t = a] \
+    & = #mhl($max_(a in cal(A))$) sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) [r + gamma #mhlg($v_star (s')$)] \
+    & = #mhl($max_(a in cal(A))$) [sum_(r in cal(R)) (sum_(s' in cal(S)) p(s', r divides s, a)) r + gamma sum_(s' in cal(S)) (sum_(r in cal(R)) p(s', r divides s, a)) #mhlg($v_star (s')$)] \
+    & = #mhl($max_(a in cal(A))$) [sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhlg($v_star (s')$)] . #h(1.5em) square.filled.medium
+  $
 
-- #strong[定理 5.8（$q_star arrow.r q_star$ 的展开形式）] <thm-5.8>：在#link(<thm-5.6>)[定理 5.6] 右端代入 $v_star (s') = max_(a' in cal(A)) q_star (s', a')$，对任意 $(s, a) in cal(S) times cal(A)$ 可得：
+- #strong[定理 5.8（$q_star arrow.r q_star$ 的展开形式）] <thm-5.8>：对任意状态-动作对 $(s, a) in cal(S) times cal(A)$，最优动作价值的显式自递推方程为：
   $
     #eqbox([$ q_star (s, a) = sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhl($max_(a' in cal(A))$) #mhlg($q_star (s', a')$), quad forall (s, a) in cal(S) times cal(A) $])
   $ <eq-opt-explicit-qq>
+  #strong[证明]：（提醒：从单步展开桥接复合的视角看，在#link(<thm-5.6>)[定理 5.6] 右端用#link(<thm-5.5>)[定理 5.5] 替换后继状态价值 $v_star (s')$ 可直观对应本式。）下面基于#link(<thm-5.4>)[定理 5.4]（@eq-opt-cond-qq）按一步环境转移分布给出完整展开推导：给定 $(S_t = s, A_t = a)$，按性质 P7、P10 对联合分布 $p(s', r divides s, a)$ 展开条件期望，并由性质 P1 分离关于 $r$ 和 $s'$ 的边缘概率：
+  $
+    q_star (s, a) & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (S_(t + 1), a')$) divides S_t = s, A_t = a] \
+    & = sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) [r + gamma #mhl($max_(a' in cal(A))$) #mhlg($q_star (s', a')$)] \
+    & = sum_(r in cal(R)) (sum_(s' in cal(S)) p(s', r divides s, a)) r + gamma sum_(s' in cal(S)) (sum_(r in cal(R)) p(s', r divides s, a)) #mhl($max_(a' in cal(A))$) #mhlg($q_star (s', a')$) \
+    & = sum_(r in cal(R)) p(r divides s, a) r + gamma sum_(s' in cal(S)) p(s' divides s, a) #mhl($max_(a' in cal(A))$) #mhlg($q_star (s', a')$) . #h(1.5em) square.filled.medium
+  $
 
 对比#link(<sec-bellman-exp-explicit>)[第 4 章]的 @tab-bellman-exp-explicit 与本章的 @tab-bellman-opt-explicit 可见，贝尔曼最优方程与贝尔曼期望方程共享完全相同的环境层转移结构，二者的唯一区别是将策略层的加权求和算子 $#mhl($sum_(a in cal(A)) pi(a divides s) (dot.op)$)$ 替换为贪心最大化算子 $#mhl($max_(a in cal(A)) (dot.op)$)$。其联合分布合并形式与期望奖励函数形式对照见 @tab-bellman-opt-variants。
 
@@ -1195,7 +1628,7 @@ $ <eq-opt-cond-qq>
 
 #divider()
 
-== 期望方程与最优方程的数学性质对比：矩阵解析解与压缩映射不动点
+== 矩阵解析解与压缩映射
 <sec-math-comparison-contraction>
 + #strong[贝尔曼期望方程是线性方程组（存在闭式矩阵解析解）]：
   对固定策略 $pi$，记状态空间上的期望奖励向量为 $r_pi in bb(R)^(|cal(S)|)$（其中 $[r_pi]_s eq.dot sum_(a in cal(A)) pi(a divides s) r(s, a)$），策略 $pi$ 诱导的状态转移概率矩阵为 $P_pi in bb(R)^(|cal(S)| times |cal(S)|)$（其中 $[P_pi]_(s, s') eq.dot sum_(a in cal(A)) pi(a divides s) p(s' divides s, a)$），则#link(<thm-4.3>)[定理 4.3]（@eq-exp-explicit-vv）可写成紧凑的向量-矩阵形式：
@@ -1218,19 +1651,27 @@ $
 $ <eq-contraction-property>
 因此，方程 $V = cal(T)^pi V$ 与 $V = cal(T)^star V$ 分别存在#strong[唯一]的不动点 $v_pi$ 与 $v_star$，且从任意初值 $V_0$ 出发的迭代序列 $V_(k + 1) = cal(T)^pi V_k$ 与 $V_(k + 1) = cal(T)^star V_k$ 必以至少 $gamma^k$ 的线性速率几何收敛于唯一解。
 
-#strong[证明]：利用最大值差值不等式 $|max_a f(a) - max_a g(a)| lt.eq max_a |f(a) - g(a)|$ 与转移概率归一性 $sum_(s') p(s' divides s, a) = 1$，对任意状态 $s in cal(S)$ 有：
+#strong[证明]：先证 $cal(T)^star$ 的压缩性。利用最大值差值不等式 $|max_a f(a) - max_a g(a)| lt.eq max_a |f(a) - g(a)|$（对任意 $a$ 有 $f(a) lt.eq max_(a') g(a') + max_(a') |f(a') - g(a')|$，取最大值并对称交换 $f, g$ 得证）、绝对值三角不等式与转移概率归一性 $sum_(s' in cal(S)) p(s' divides s, a) = 1$，对任意状态 $s in cal(S)$ 有：
 $
-  |(cal(T)^star V)(s) - (cal(T)^star U)(s)| & lt.eq max_(a in cal(A)) |gamma sum_(s' in cal(S)) p(s' divides s, a) [V(s') - U(s')]| \
-  & lt.eq #mhl($gamma$) max_(a in cal(A)) sum_(s' in cal(S)) p(s' divides s, a) #mhlb($norm(V - U)_oo$) = #mhl($gamma$) norm(V - U)_oo .
+  |(cal(T)^star V)(s) - (cal(T)^star U)(s)| & = |max_(a in cal(A)) [r(s, a) + gamma sum_(s' in cal(S)) p(s' divides s, a) V(s')] \
+  & #h(1.5em) - max_(a in cal(A)) [r(s, a) + gamma sum_(s' in cal(S)) p(s' divides s, a) U(s')]| \
+  & lt.eq max_(a in cal(A)) |gamma sum_(s' in cal(S)) p(s' divides s, a) [V(s') - U(s')]| \
+  & lt.eq #mhl($gamma$) max_(a in cal(A)) sum_(s' in cal(S)) p(s' divides s, a) |V(s') - U(s')| \
+  & lt.eq #mhl($gamma$) max_(a in cal(A)) (sum_(s' in cal(S)) p(s' divides s, a)) #mhlb($norm(V - U)_oo$) = #mhl($gamma$) norm(V - U)_oo .
 $
-对左端关于 $s in cal(S)$ 取最大值即得 $norm(cal(T)^star V - cal(T)^star U)_oo lt.eq gamma norm(V - U)_oo$（将 $max_a$ 替换为加权和 $sum_a pi(a divides s)$ 同理可得 $cal(T)^pi$ 的 $gamma$-压缩性）。由 Banach 不动点定理立得唯一不动点的存在性与迭代收敛性。$square.filled.medium$
+对左端关于所有 $s in cal(S)$ 取最大值，得 $norm(cal(T)^star V - cal(T)^star U)_oo lt.eq gamma norm(V - U)_oo$。同理对 $cal(T)^pi$，利用 $pi(a divides s) gt.eq 0$ 与 $sum_(a in cal(A)) pi(a divides s) = 1$，对任意 $s in cal(S)$ 有：
+$
+  |(cal(T)^pi V)(s) - (cal(T)^pi U)(s)| & = |sum_(a in cal(A)) pi(a divides s) gamma sum_(s' in cal(S)) p(s' divides s, a) [V(s') - U(s')]| \
+  & lt.eq #mhl($gamma$) sum_(a in cal(A)) pi(a divides s) sum_(s' in cal(S)) p(s' divides s, a) #mhlb($norm(V - U)_oo$) = #mhl($gamma$) norm(V - U)_oo ,
+$
+对 $s in cal(S)$ 取最大值亦得 $norm(cal(T)^pi V - cal(T)^pi U)_oo lt.eq gamma norm(V - U)_oo$。因 $(bb(R)^(|cal(S)|), norm(dot.op)_oo)$ 完备且 $gamma in [0, 1)$，由 Banach 不动点定理，两算子各自存在唯一不动点且迭代序列按 $O(gamma^k)$ 几何收敛。$square.filled.medium$
 
 #divider()
 
 // ============================================================
 //  第 6 章：期望值估计理论与状态/动作价值估计方法
 // ============================================================
-= 期望值估计：从方程到算法
+= 期望估计与价值算法
 <sec-value-estimation>
 
 #link(<sec-bellman-exp-cond>)[第 3]--#link(<sec-bellman-opt>)[5 章]建立了状态价值（$v_pi, v_star$）与动作价值（$q_pi, q_star$）满足的八条贝尔曼方程，它们构成了强化学习价值分析的理论基础。这八条方程均可统一表述为如下#strong[算子不动点方程]：方程右端的贝尔曼算子 $cal(T)$ 作用于未知价值函数，左端即为该价值函数本身。因此，求解贝尔曼方程等价于求解算子 $cal(T)$ 的唯一不动点：
@@ -1271,7 +1712,7 @@ $ <eq-ch6-fixed-point-shell>
 
 #divider()
 
-== 期望值估计的统一视角与三类数学工具
+== 统一视角与数学工具
 <sec-expectation-estimation-theory>
 
 @fig-estimation-routes 中的三类估计路线均可归纳为如下#strong[通用增量更新形式（General Incremental Update Form）]——它与#link(<sec-robbins-monro-theory>)[第 6.1.3 节]的 Robbins-Monro 随机近似迭代式（@eq-robbins-monro-update）以及蒙特卡洛的增量样本均值公式（@eq-incremental-mean）具有完全一致的代数结构：
@@ -1291,7 +1732,7 @@ $ <eq-ch6-update-shell>
     align: (left + horizon, left + horizon, left + horizon, left + horizon),
     table.header([设计维度], [路线一：动态规划（DP）], [路线二：蒙特卡洛（MC）], [路线三：时序差分（TD）]),
     table.hline(),
-    [环境模型], [必须已知], [无需已知（免模型）], [无需已知（免模型）],
+    [环境模型], [必须已知], [无需已知（无模型）], [无需已知（无模型）],
     [目标值 $y_k$], [$cal(T) x_k$（精确期望 + 自举）], [$G_t$（完整轨迹回报）], [$R_(t+1) + gamma V(S_(t+1))$（采样 + 自举）],
     [理论基础], [压缩映射与显式概率求和], [大数定律 · 经验样本均值], [Robbins-Monro 随机近似],
     [目标是否自举], [是（用当前估计 $V_k$ 递推）], [否（采样至轨迹终止）], [是（用当前估计 $V$ 替代未来）],
@@ -1301,7 +1742,7 @@ $ <eq-ch6-update-shell>
   )),
 ) <tab-three-routes>
 
-=== 基于压缩映射的不动点迭代理论（已知分布下的精确期望）
+=== 压缩映射与不动点迭代
 <sec-fixed-point-theory-detail>
 当环境转移模型 $p(s', r divides s, a)$ 与策略 $pi(a divides s)$ 完全已知时，贝尔曼方程右端的条件期望可按#link(<sec-bellman-exp-explicit>)[第 4 章]与#link(<sec-opt-explicit>)[第 5.3 节]的显式展开式精确求值。此时求解价值函数等价于在完备赋范线性空间（Banach 空间）中求解算子不动点方程 $x = cal(T) x$。
 
@@ -1316,16 +1757,34 @@ $
   #eqbox([$ norm(x_k - x^star)_oo lt.eq #mhl($frac(gamma^k, 1 - gamma)$) norm(x_1 - x_0)_oo quad & upright("（先验界）") \ norm(x_k - x^star)_oo lt.eq #mhl($frac(gamma, 1 - gamma)$) norm(x_k - x_(k - 1))_oo quad & upright("（后验界）") $])
 $ <eq-fixed-point-error-bound>
 
-#strong[证明]：$cal(T)^pi_Q$ 与 $cal(T)^star_Q$ 的 $gamma$-压缩性证明与#link(<thm-5.9>)[定理 5.9] 完全同构：利用 $|max_(a') Q_1(s', a') - max_(a') Q_2(s', a')| lt.eq max_(a') |Q_1(s', a') - Q_2(s', a')| lt.eq norm(Q_1 - Q_2)_oo$ 及 $sum_(s', r) p(s', r divides s, a) = 1$ 即得 $norm(cal(T)^star_Q Q_1 - cal(T)^star_Q Q_2)_oo lt.eq gamma norm(Q_1 - Q_2)_oo$。进而由三角不等式与压缩性质：
+#strong[证明]：先证动作价值算子的压缩性。对任意 $Q_1, Q_2 in bb(R)^(|cal(S)| times |cal(A)|)$ 及 $(s, a) in cal(S) times cal(A)$，由最大值差值不等式与 $sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) = 1$：
+$
+  & |(cal(T)^star_Q Q_1)(s, a) - (cal(T)^star_Q Q_2)(s, a)| \
+  & = |gamma sum_(s', r) p(s', r divides s, a) [max_(a' in cal(A)) Q_1 (s', a') - max_(a' in cal(A)) Q_2 (s', a')]| \
+  & lt.eq gamma sum_(s', r) p(s', r divides s, a) max_(a' in cal(A)) |Q_1 (s', a') - Q_2 (s', a')| \
+  & lt.eq gamma (sum_(s', r) p(s', r divides s, a)) norm(Q_1 - Q_2)_oo = gamma norm(Q_1 - Q_2)_oo ,
+$
+对 $(s, a)$ 取最大即得 $norm(cal(T)^star_Q Q_1 - cal(T)^star_Q Q_2)_oo lt.eq gamma norm(Q_1 - Q_2)_oo$（将 $max_(a')$ 替换为策略加权和 $sum_(a') pi(a' divides s')$ 并利用 $sum_(a') pi(a' divides s') = 1$ 同理得 $cal(T)^pi_Q$ 为 $gamma$-压缩映射）。再证截断误差界：由不动点关系 $x^star = cal(T) x^star$、$x_k = cal(T) x_(k - 1)$ 与范数三角不等式：
 $
   norm(x_k - x^star)_oo & = norm(cal(T) x_(k - 1) - cal(T) x^star)_oo lt.eq gamma norm(x_(k - 1) - x^star)_oo \
   & lt.eq gamma [norm(x_(k - 1) - x_k)_oo + norm(x_k - x^star)_oo] .
 $
-移项整理 $(1 - gamma) norm(x_k - x^star)_oo lt.eq gamma norm(x_k - x_(k - 1))_oo$ 即得后验误差界；再由递推 $norm(x_k - x_(k - 1))_oo lt.eq gamma^(k - 1) norm(x_1 - x_0)_oo$ 代入即得先验误差界。$square.filled.medium$
+将右端第二项移至左端得 $(1 - gamma) norm(x_k - x^star)_oo lt.eq gamma norm(x_k - x_(k - 1))_oo$，因 $1 - gamma > 0$，同除以 $1 - gamma$ 得后验误差界：
+$
+  norm(x_k - x^star)_oo lt.eq frac(gamma, 1 - gamma) norm(x_k - x_(k - 1))_oo .
+$
+进一步对相邻两次迭代残差反复应用 $gamma$-压缩性质归纳展开 $k - 1$ 次：
+$
+  norm(x_k - x_(k - 1))_oo = norm(cal(T) x_(k - 1) - cal(T) x_(k - 2))_oo lt.eq gamma norm(x_(k - 1) - x_(k - 2))_oo lt.eq dots.h.c lt.eq gamma^(k - 1) norm(x_1 - x_0)_oo ,
+$
+结合后验误差界乘以 $frac(gamma, 1 - gamma)$，得到先验误差界：
+$
+  norm(x_k - x^star)_oo lt.eq frac(gamma, 1 - gamma) dot.op gamma^(k - 1) norm(x_1 - x_0)_oo = frac(gamma^k, 1 - gamma) norm(x_1 - x_0)_oo . #h(1.5em) square.filled.medium
+$
 
 #strong[算法意义]：@eq-fixed-point-error-bound 的后验误差界为动态规划给出可计算的停止准则：若要求最终价值估计误差不超过 $epsilon$，只需在相邻两次迭代的最大残差（Bellman Residual）满足 $norm(x_k - x_(k - 1))_oo lt.eq frac(1 - gamma, gamma) epsilon$ 时终止迭代即可。
 
-=== 基于大数定律的蒙特卡洛期望估计（样本均值与增量式更新）
+=== 大数定律与样本均值估计
 <sec-mc-expectation-theory>
 当环境概率分布未知、但可对随机变量 $X$（如从状态 $s$ 出发的完整轨迹折扣回报 $G_t$）进行独立同分布（i.i.d.）采样获得样本序列 ${x_1, x_2, dots.h, x_N}$ 时，欲估计总体数学期望 $mu eq.dot bb(E) [X]$（设方差 $upright("Var")(X) = sigma^2 < oo$），最直接的统计估计量是#strong[经验样本均值]（Empirical Mean）：
 $
@@ -1365,7 +1824,7 @@ $ <eq-ema-expansion-derivation>
 其中初始估计 $hat(mu)_0$ 在 $N$ 层回代中被 $(1 - alpha)$ 连乘 $N$ 次，得 $(1 - alpha)^N hat(mu)_0$；第 $i$ 个样本 $x_i$ 则被 $(1 - alpha)$ 连乘 $N - i$ 次、并被步长 $alpha$ 乘一次，得权重 $alpha (1 - alpha)^(N - i)$。
 由于权重满足 $(1 - alpha)^N + sum_(i = 1)^N alpha (1 - alpha)^(N - i) = 1$，且越早的样本 $x_i$ 其权重 $(1 - alpha)^(N - i)$ 呈指数衰减，常步长更新能够快速遗忘旧策略的历史样本、追踪最新分布的期望值。
 
-=== 基于 Robbins-Monro 理论的随机近似估计（带噪求根与在线步长准则）
+=== Robbins-Monro 随机近似理论
 <sec-robbins-monro-theory>
 更一般地，许多期望估计与算子不动点问题均可统一表述为#strong[含噪函数的求根问题]（Stochastic Root-Finding Problem）。设目标是求解关于参数 $w$ 的确定性方程：
 $
@@ -1401,11 +1860,11 @@ $ <eq-rm-error-recursion>
 
 #divider()
 
-== 路线一 · 基于不动点理论的动态规划估计（模型已知：精确期望 + 自举）
+== 路线一：动态规划（DP）
 <sec-dp-fixed-point>
 当环境模型 $p(s', r divides s, a)$ 完全已知时，无需求助于轨迹采样，可直接利用#link(<sec-fixed-point-theory-detail>)[第 6.1 节]的压缩映射不动点理论，对#link(<sec-bellman-exp-explicit>)[第 4 章]与#link(<sec-opt-explicit>)[第 5.3 节]的#strong[显式展开形式贝尔曼方程]构造确定性不动点迭代算法。下面分别列出针对#strong[状态价值（$v_pi, v_star$）]与#strong[动作价值（$q_pi, q_star$）]的不动点估计算法。这是三条路线中唯一能给出#strong[确定性误差界]的一条（@eq-fixed-point-error-bound），代价是必须完整知道 $p(s', r divides s, a)$：一旦模型未知，右端的加权求和 $sum_(s', r) p(s', r divides s, a) [dot.op]$ 就无从计算，只能转向路线二与路线三。
 
-=== 状态价值的不动点迭代估计（$v_pi$ 迭代评估与 $v_star$ 值迭代算法）
+=== 状态价值不动点迭代（评估与值迭代）
 <sec-dp-state-value>
 1. #strong[迭代策略评估（Iterative Policy Evaluation，估计固定策略状态价值 $v_pi$）]：
    依据#link(<thm-4.3>)[定理 4.3] 的 $v_pi arrow.r v_pi$ 贝尔曼期望展开方程（@eq-exp-explicit-vv），将状态价值贝尔曼期望算子 $cal(T)^pi_V$ 直接转化为不动点迭代公式。从任意初始向量 $V_0 in bb(R)^(|cal(S)|)$ 出发，第 $k + 1$ 轮对所有 $s in cal(S)$ 执行全宽回溯（Full-Width Backup）：
@@ -1432,7 +1891,7 @@ $ <eq-rm-error-recursion>
    $ <eq-vi-extract-policy>
    该策略满足 $norm(v_pi - v_star)_oo lt.eq frac(2 gamma epsilon, 1 - gamma)$（Singh & Yee, 1994）；由于有限 MDP 中各次优确定性策略与 $v_star$ 的差距有正下界，$epsilon$ 足够小时 $pi$ 即为最优策略。
 
-=== 动作价值的不动点迭代估计（$q_pi$ 迭代评估与 $Q$-值迭代算法）
+=== 动作价值不动点迭代（$Q$-评估与 $Q$-值迭代）
 <sec-dp-action-value>
 与状态价值完全对称，若直接在状态-动作空间 $cal(S) times cal(A)$ 上应用算子 $cal(T)^pi_Q$ 与 $cal(T)^star_Q$（@eq-q-bellman-operators），则可得到动作价值的两类不动点估计算法：
 
@@ -1451,13 +1910,13 @@ $ <eq-rm-error-recursion>
 
 #divider()
 
-== 路线二 · 基于蒙特卡洛（Monte Carlo）方法的价值估计（模型未知：采样 + 不自举）
+== 路线二：蒙特卡洛（MC）
 <sec-mc-estimation>
 当环境模型 $p(s', r divides s, a)$ 未知时，无法执行#link(<sec-dp-fixed-point>)[第 6.2 节]中的显式概率求和 $sum_(s', r) p(s', r divides s, a) [dot.op]$，即无法沿马尔可夫决策树对一步分支精确加权。#strong[蒙特卡洛（Monte Carlo, MC）方法]绕开一步贝尔曼递推方程，直接回到#link(<sec-value-functions>)[第 1.3 节]中价值函数的#strong[原始期望定义]（#link(<def-1.2>)[定义 1.2] 与#link(<def-1.3>)[定义 1.3]），依据#link(<sec-mc-expectation-theory>)[第 6.1 节]的大数定律，用智能体与环境交互采集到的#strong[真实折扣回报样本均值]近似理论条件期望。
 
 从“期望值如何近似”这一视角看，所有蒙特卡洛估计算法共享同一个数学骨架——对命中特定条件事件 $C$ 的回报样本求平均；不同算法之间的演进，完全取决于在#strong[估计对象（条件事件 $C$）]、#strong[平均与更新方式]、以及#strong[样本复用、探索覆盖与分布修正]三个维度上的不同选择。本节首先建立统一估计模板与基准算法 MC Basic，随后对比状态价值与动作价值的估计机理及平均更新规则，进而按“提高样本利用率 $arrow.r$ 保证样本覆盖 $arrow.r$ 修正样本分布偏差”的递进脉络展开各核心算法。
 
-=== 总览：期望的样本近似与蒙特卡洛算法谱系
+=== 期望样本近似与 MC 谱系
 <sec-mc-overview>
 状态价值函数 $v_pi (s)$ 与动作价值函数 $q_pi (s, a)$ 的定义仅在#strong[条件事件]（Conditioning Event）的粒度上不同：状态价值以“时刻 $t$ 处于状态 $s$”为条件，动作价值以“时刻 $t$ 处于状态 $s$ 且执行动作 $a$”为条件，被估对象均为同一折扣回报随机变量 $G_t$ 在对应条件事件下的数学期望：
 $
@@ -1547,7 +2006,7 @@ $
   }),
 ) <tab-mc-roadmap>
 
-=== 基线：MC Basic（最朴素的轨迹均值近似）
+=== 基线：MC Basic
 <sec-mc-basic>
 在引入各类样本复用与在线更新技巧之前，先考察最直观、最朴素的无模型控制算法——#strong[MC Basic 算法]（赵世钰《强化学习的数学原理》第 5.1 节）。其设计思路是直接将#link(<sec-dp-state-value>)[第 6.2 节]的#strong[策略迭代（Policy Iteration）]改造为无模型版本：既然没有环境模型 $p(s', r divides s, a)$ 来精确计算动作价值 $q_(pi_k) (s, a)$，就对每一个状态-动作对 $(s, a)$ 独立采样多条轨迹，用回报的算术平均直接替换精确期望。
 
@@ -1566,11 +2025,11 @@ $
 - #strong[问题二（平均与更新的时机）]：@eq-mc-basic-eval 必须先将 $n$ 个样本全部存入内存、等整批采完才能求平均，能否每采完一条样本就以 $O(1)$ 内存实时更新均值？（见#link(<sec-mc-averaging>)[平均方式：批量、增量与常步长]）
 - #strong[问题三（样本利用率极低与起点假设严苛）]：一条长度为 $T$ 的轨迹明明依次经过了 $T$ 个状态-动作对，MC Basic 却只用整条轨迹的总回报 $G_0$ 更新唯一起点 $(S_0, A_0)$，将中间时刻 $t = 1, dots.h, T - 1$ 的信息全部丢弃；同时它还要求每个 $(s, a)$ 都能被人为指定为初始起点并等 $n$ 幕全部采完才改进一次策略。如何充分利用轨迹中间样本、实时改进策略并去掉严苛的起点假设？（见#link(<sec-mc-sample-efficiency>)[优化一]至#link(<sec-mc-off-policy>)[优化三]）
 
-=== 估计对象：状态价值与动作价值（统一描述与核心差异）
+=== 状态价值与动作价值对比
 <sec-mc-vq-comparison>
 按 @eq-mc-condition-events 与#link(<prop-6.3>)[命题 6.3] 的统一模板，状态价值 $v_pi (s)$ 与动作价值 $q_pi (s, a)$ 的蒙特卡洛估计在数学结构上完全同构：两者都对完整轨迹的折扣回报 $G_t$ 求样本均值，收敛性定理与 $O(1 \/ n)$ 的方差衰减形式完全一致。然而，仅仅因为条件事件从 $C_V (s) = {S_t = s}$ 细化为 $C_Q (s, a) = {S_t = s, thin A_t = a}$（多固定了一个动作变量 $A_t = a$），两者在#strong[底层统计机理]与#strong[上层算法后果]上产生了系统性差异，汇总见 @tab-mc-vq-comparison。
 
-==== 一、底层统计机理差异（样本获取、计数关系与方差分解）
+==== 一、底层统计机理差异
 
 1. #strong[样本获取条件与计数切分关系]：
    估计 $v_pi (s)$ 的样本只需轨迹在时刻 $t$ 到达状态 $s$ 即可获得；而估计 $q_pi (s, a)$ 的样本只有在智能体到达状态 $s$ 且#strong[实际执行了动作 $a$] 时才能观测到，未被执行的动作 $a' eq.not A_t$ 始终没有样本。
@@ -1581,10 +2040,10 @@ $
    上式右端不等式取等号当且仅当在状态 $s$ 处所有访问均执行了同一个动作。（注：在#strong[首次访问计数]协议下，$N(s)$ 与 $N(s, a)$ 均按幕计数，同一幕内可能先后访问 $(s, a_1)$ 与 $(s, a_2)$，此时总有 $N(s) gt.eq N(s, a)$，但各动作计数之和满足 $sum_(a in cal(A)) N(s, a) gt.eq N(s)$，不再严格相等。）@eq-mc-visit-count 表明：同一条轨迹算出的回报 $G_t$ 可同时为 $V(S_t)$ 与 $Q(S_t, A_t)$ 提供样本，估计动作价值#strong[不增加环境交互成本]，但会将状态 $s$ 处的总样本量按各动作被选中的频率切分为 $|cal(A)|$ 份。
 
 2. #strong[单样本方差的降低与估计量方差的放大]：
-   由#link(<def-1.2>)[定义 1.2] 与#link(<def-1.3>)[定义 1.3]，$v_pi (s)$ 的回报样本包含第一步动作选择 $A_t tilde.op pi(dot.op divides s)$ 的随机性，而 $q_pi (s, a)$ 的样本已将该动作固定为 $a$。对给定 $S_t = s$ 的回报应用概率论中的#strong[全方差公式]（$upright("Var")(X) = bb(E)[upright("Var")(X divides Y)] + upright("Var")(bb(E)[X divides Y])$），并代入 $bb(E)[G_t divides S_t = s, A_t] = q_pi (s, A_t)$，可将第一步动作的随机性显式分离：
+   由#link(<def-1.2>)[定义 1.2] 与#link(<def-1.3>)[定义 1.3]，$v_pi (s)$ 的回报样本包含第一步动作选择 $A_t tilde.op pi(dot.op divides s)$ 的随机性，而 $q_pi (s, a)$ 的样本已将该动作固定为 $a$。对给定 $S_t = s$ 的回报应用概率论中的#strong[全方差公式]（$upright("Var")(X) = bb(E)[upright("Var")(X divides Y)] + upright("Var")(bb(E)[X divides Y])$），并利用动作价值定义 $bb(E)[G_t divides S_t = s, A_t] = q_pi (s, A_t)$ 化简第二项，可将第一步动作的随机性显式分离：
    $
-     upright("Var")(G_t divides S_t = s) & = bb(E)_(A_t) [upright("Var")(G_t divides S_t = s, A_t) divides S_t = s] \
-     & quad + thin #mhlg($upright("Var")_(A_t) (q_pi (s, A_t) divides S_t = s)$) thin .
+     upright("Var")(G_t divides S_t = s) & = bb(E)_(A_t) [upright("Var")(G_t divides S_t = s, A_t) divides S_t = s] + upright("Var")_(A_t) (bb(E)[G_t divides S_t = s, A_t] divides S_t = s) \
+     & = bb(E)_(A_t) [upright("Var")(G_t divides S_t = s, A_t) divides S_t = s] + #mhlg($upright("Var")_(A_t) (q_pi (s, A_t) divides S_t = s)$) thin .
    $ <eq-mc-total-variance>
    右端第一项是“固定动作后后续环境转移与策略随机性”带来的平均条件方差，第二项是“同一状态下不同动作本身价值不同”带来的方差。按动作条件化消去了第二项非负方差，因此在策略加权平均意义下，动作价值单样本回报的条件方差不大于状态价值单样本的方差：
    $
@@ -1596,7 +2055,7 @@ $
    $ <eq-mc-variance-comparison>
    当某个动作被执行的概率 $pi(a divides s)$ 很小时，其估计方差会被因子 $frac(1, pi(a divides s))$ 成倍放大。这就是“探索不足时非贪心动作的 $Q$ 值估计极不可靠”的统计学根源。
 
-==== 二、算法与工程后果（控制能力、访问覆盖、离轨修正与存储）
+==== 二、算法与工程后果
 
 1. #strong[能否支撑无模型策略控制（聚合方向的不对称性）]：
    两类价值函数之间满足确定的单向聚合关系：
@@ -1644,7 +2103,7 @@ $
   ),
 ) <tab-mc-vq-comparison>
 
-=== 平均方式：批量平均、增量更新与常步长指数加权
+=== 平均方式：批量、增量与常步长
 <sec-mc-averaging>
 确定了估计对象 $C$ 后，第二个核心问题是：当回报样本 $G_C^((1)), G_C^((2)), dots.h, G_C^((N))$ 陆续到达时，应当如何计算并更新均值估计量 $hat(z)_N$？根据计算时机与步长选取的不同，共有三种平均方式（对比见 @tab-mc-averaging-methods）：
 
@@ -1705,7 +2164,7 @@ $
 
 增量更新（@eq-mc-incremental-1n 与 @eq-mc-constant-alpha）无需等待批量样本集齐，每观测到一个回报即可原地更新估值，这为下一小节的“逐幕在线更新”以及离轨学习中的“加权重要性采样增量算法”奠定了基础。
 
-=== 优化一：提高样本利用率（全后缀复用、每次访问与逐幕更新）
+=== 优化一：提高样本利用率
 <sec-mc-sample-efficiency>
 对比#link(<sec-mc-basic>)[MC Basic 基线]每次只用一条轨迹更新起点 $(S_0, A_0)$ 且等 $n$ 幕采完才改进策略的低效做法，现代蒙特卡洛算法从四个递进层面挖掘轨迹数据，显著提升了样本利用率（汇总见 @tab-mc-sample-reuse）：
 
@@ -1780,7 +2239,7 @@ $
   )),
 ) <tab-mc-sample-reuse>
 
-=== 优化二：保证样本覆盖（探索机制：MCES、$epsilon$-贪心与 GLIE）
+=== 优化二：保证样本覆盖
 <sec-mc-action-value>
 将 MC Basic 升级为“全后缀复用 + 逐幕增量更新（@eq-mc-q-update）”后，虽然数据效率大幅提升，但立即触发了#link(<sec-mc-vq-comparison>)[状态值与动作值对比小节]指出的#strong[探索性困境（Exploration Dilemma）]：在逐幕更新循环中，若策略 $pi$ 直接取确定性贪心策略 $pi(s) in arg max_a Q(s, a)$，则在状态 $s$ 下智能体只会不断执行当前估值最高的单一动作 $a = pi(s)$，其余动作 $a' eq.not pi(s)$ 永远没有机会被尝试，其访问计数 $N(s, a')$ 恒为 $0$、估值永久停滞在初值，导致算法极易陷入次优策略。
 
@@ -1837,7 +2296,7 @@ $
   )),
 ) <tab-mc-exploration-comparison>
 
-=== 优化三：样本分布修正（离轨策略蒙特卡洛与重要性采样）
+=== 优化三：离轨策略与重要性采样
 <sec-mc-off-policy>
 同轨学习（On-Policy）之所以必须在“持续探索”与“追求确定性最优”之间左右权衡，根源在于它把#strong[探索环境的任务]与#strong[择优决策的任务]强行绑定在同一个策略上。为了彻底解开这一矛盾，或者为了直接利用历史日志、人类专家示范或其他控制器采集好的轨迹数据来评估与优化当前策略，#strong[离轨策略学习（Off-Policy Learning）]将策略一分为二：
 - #strong[行为策略（Behavior Policy，$b(a divides s)$）]：实际与环境交互、负责生成采样轨迹的策略，通常设为具有充分探索性的随机策略（如常数 $epsilon$-贪心策略或均匀随机策略）；
@@ -1848,7 +2307,7 @@ $
   forall s in cal(S), thin a in cal(A), quad pi(a divides s) > 0 arrow.r.double b(a divides s) > 0 .
 $ <eq-coverage-assumption>
 
-==== 一、重要性采样原理与未知环境模型的完美约消
+==== 一、重要性采样与模型约消
 
 由于轨迹样本是由行为策略 $b$ 生成的，若直接对观测到的回报 $G_t$ 求算术平均，由大数定律得到的是行为策略的价值 $bb(E)_b [G_t divides C]$（即 $v_b$ 或 $q_b$），而非目标策略的价值 $bb(E)_pi [G_t divides C]$。从均值近似的角度看，这是一个典型的#strong[采样分布 $P_b$ 与目标期望分布 $P_pi$ 不一致]的问题。
 
@@ -1874,7 +2333,7 @@ $
   bb(E)_b [#mhl($rho_(t + 1 : T - 1)$) #mhlg($G_t$) divides S_t = s, A_t = a] = q_pi (s, a) .
 $ <eq-is-unbiased-identity>
 
-==== 二、普通重要性采样（OIS）与加权重要性采样（WIS）
+==== 二、OIS 与 WIS 估计量对比
 
 设截至当前状态-动作对 $(s, a)$ 共被访问 $N(s, a)$ 次，第 $i$ 次命中样本对应的采样比与观测回报分别记为 $rho_(s, a)^((i))$ 与 $G_(s, a)^((i))$。根据对加权样本做简单算术平均还是做归一化加权平均，可构造两类离轨动作价值估计量（对比见 @tab-mc-ois-vs-wis）：
 $
@@ -1902,7 +2361,7 @@ $ <eq-mc-ois-wis>
   )),
 ) <tab-mc-ois-vs-wis>
 
-==== 三、WIS 的增量更新公式与离轨蒙特卡洛控制流程
+==== 三、WIS 增量更新与离轨控制
 
 1. #strong[WIS 的 $O(1)$ 增量更新递推式]：
    将#link(<sec-mc-averaging>)[平均方式小节]的增量思想推广到加权平均：对每个状态-动作对 $(s, a)$，维护当前动作价值估计 $Q(s, a)$ 与截至当前的累积重要性权重和 $C(s, a) eq.dot sum_(i = 1)^n W_i$（初值 $C(s, a) = 0$）。每当一幕轨迹在时刻 $t$ 为 $(S_t, A_t)$ 产生新的回报样本 $G_t$ 与重要性采样比 $W eq.dot rho_(t + 1 : T - 1)$（若 $W = 0$ 则该样本对加权和无贡献，可直接跳过）时，先累加权重和 $C(S_t, A_t) arrow.l C(S_t, A_t) + W$，再执行增量更新：
@@ -1912,7 +2371,12 @@ $ <eq-mc-ois-wis>
        Q(S_t, A_t) & arrow.l Q(S_t, A_t) + #mhl($frac(W, C(S_t, A_t))$) [#mhlg($G_t$) - Q(S_t, A_t)] .
      $])
    $ <eq-wis-incremental-update>
-   对 @eq-wis-incremental-update 展开归纳即可验证，它在代数上与 @eq-mc-ois-wis 右端的批量 WIS 公式完全等价，且仅需 $O(1)$ 存储开销。
+   #strong[推导（增量 WIS 与批量 WIS 的代数等价性）]：记第 $n$ 个非零权重样本 $(W_n, G_n)$ 到达前已累计权重和 $C_(n - 1) = sum_(i = 1)^(n - 1) W_i$，且归纳假设 $Q_(n - 1) = frac(sum_(i = 1)^(n - 1) W_i G_i, C_(n - 1))$ 成立（基例 $n = 1$ 时 $C_1 = W_1$，@eq-wis-incremental-update 给出 $Q_1 = Q_0 + frac(W_1, W_1)(G_1 - Q_0) = G_1 = frac(W_1 G_1, W_1)$ 成立）。当 $n gt.eq 2$ 时，由 $C_n = C_(n - 1) + W_n$ 展开 @eq-wis-incremental-update 第二式：
+   $
+     Q_n & = Q_(n - 1) + frac(W_n, C_n) (G_n - Q_(n - 1)) = frac((C_n - W_n) Q_(n - 1) + W_n G_n, C_n) \
+     & = frac(C_(n - 1) Q_(n - 1) + W_n G_n, C_n) = frac(sum_(i = 1)^(n - 1) W_i G_i + W_n G_n, sum_(i = 1)^n W_i) = frac(sum_(i = 1)^n W_i G_i, sum_(i = 1)^n W_i) .
+   $
+   归纳得证 @eq-wis-incremental-update 在代数上与 @eq-mc-ois-wis 右端的批量 WIS 公式严格一致，且单表项仅需 $O(1)$ 存储开销。
 
 2. #strong[离轨蒙特卡洛控制（Off-Policy MC Control）与非贪心动作回溯截断]：
    在离轨 MC 控制中，目标策略 $pi$ 直接设为关于当前 $Q$ 的确定性贪心策略 $pi(s) in arg max_a Q(s, a)$（并列最大时按固定一致规则打破平局），而行为策略 $b$ 设为任意满足覆盖假设的软策略（如 $epsilon$-贪心策略）。每一幕控制循环按以下步骤执行：
@@ -1923,7 +2387,7 @@ $ <eq-mc-ois-wis>
      - 若 $A_t = pi(S_t)$：此时 $pi(A_t divides S_t) = 1$，将重要性权重更新为 $W arrow.l W dot.op frac(1, b(A_t divides S_t))$，继续向 $t - 1$ 回溯。
    这一“遇到非贪心动作即截断回溯”的机制直观地说明：离轨蒙特卡洛控制只能利用每一幕轨迹末端#strong[恰巧与目标贪心策略全部吻合的那一段后缀]来更新价值；当轨迹很长且行为策略探索较多时，有效回溯深度往往较短，这正是下一节引入单步时序差分控制（如 Q-Learning，无需长轨迹连乘重要性采样即可离轨学习）的核心动因。
 
-=== 方法总览、选型决策与常见误区辨析
+=== 方法总览、选型与误区辨析
 <sec-mc-summary>
 将本节讨论的全部蒙特卡洛价值估计与控制方法按“估计对象、样本复用协议、平均更新方式、探索覆盖机制、数据来源与分布修正”五个维度进行横向汇总，可得 @tab-mc-methods-summary。
 
@@ -1979,7 +2443,7 @@ $ <eq-mc-ois-wis>
   )),
 ) <tab-mc-methods-summary>
 
-==== 一、实际任务中的蒙特卡洛算法选型指南
+==== 一、MC 算法选型指南
 
 面对具体的强化学习问题，可按以下三个递进问题快速确定最合适的蒙特卡洛方案：
 1. #strong[任务目标是“仅评估给定策略”还是“寻找最优控制策略”？]
@@ -1992,7 +2456,7 @@ $ <eq-mc-ois-wis>
    - 在固定策略评估中，回报分布平稳，选用衰减步长 $alpha_N = 1 \/ N$ 可获得与批量样本均值严格等价的无偏/渐近无偏估计。
    - 在边评估边改进策略的控制过程中，策略持续变化导致回报分布非平稳，工程上优先选用#strong[常步长 $alpha in (0, 1]$] 以指数加权遗忘早期旧策略产生的过时样本。
 
-==== 二、本科生学习中的四个常见误区辨析
+==== 二、四个常见误区辨析
 
 1. #strong[误区一：“既然每次访问时刻都有 $bb(E)[G_t divides S_t = s] = v_pi (s)$，那么每次访问型 MC 在有限样本下也是无偏估计。”]
    - #strong[辨析]：期望的线性性只在样本个数固定时保证算术平均无偏。在每次访问型 MC 中，同一幕内状态 $s$ 被重复访问的次数本身是随机变量，且与该幕的轨迹长度及回报高低存在统计耦合，同时同一幕内多次访问的回报共享后续奖励而彼此相关，导致比率估计量 $hat(V)_pi^upright("EV") (s)$ 在有限幕下有偏；只有当采样幕数趋于无穷时，跨幕独立性才使偏差以 $O(1 \/ N(s))$ 衰减至零（渐近无偏）。
@@ -2005,16 +2469,17 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 核心扩展一 · 离轨策略评估与重要性采样（分布错配修正）
+== 扩展一：离轨评估与重要性采样
 <sec-importance-sampling>
 前述两类路线均默认轨迹样本由待评估的目标策略 $pi$ 生成（同轨学习）。然而在实际控制算法中，为了兼顾探索与利用，常需采用富于探索性的策略采集交互数据，同时评估或优化另一个更为贪心的目标策略——这构成了所有离轨（Off-Policy）方法的基本范式。此时，样本服从行为策略诱导的轨迹分布而非目标策略分布，存在着#strong[采样分布错配（Distribution Mismatch）]。#link(<sec-mc-off-policy>)[第 6.3 节优化三]已给出离轨评估的一阶修正机制（覆盖性假设、轨迹似然比中环境转移概率的代数约消，以及 OIS / WIS 两类估计量的构造）；本节进一步讨论连乘似然比导致的#strong[方差链式累积机理]（逐决策重要性采样，Per-Decision IS）、#strong[无需引入重要性采样的结构判据]，以及重要性采样机制与贝尔曼方程之间的关系。
 
 1. #strong[方差的链式累积机理与逐决策重要性采样（Per-Decision IS）]：
-   重要性采样比 $rho_(t + 1 : T - 1)$ 是沿时间步的连乘积，这是导致离轨多步估计方差随步数指数级增长的根本原因。将完整回报 $G_t = sum_(k = t + 1)^T gamma^(k - t - 1) R_k$ 展开后，对第 $k$ 步的即时奖励 $R_k$ 而言，由#strong[时序因果性]与#link(<lem-2>)[引理 2] 的条件期望塔性质，发生在时刻 $k$ 之后的似然比因子 $frac(pi(A_(k') divides S_(k')), b(A_(k') divides S_(k')))$（$k' gt.eq k$）在给定历史轨迹 $(S_t, A_t, dots.h, S_k, R_k)$ 下的条件期望恒等于 $1$（因 $sum_a b(a divides S_(k')) frac(pi(a divides S_(k')), b(a divides S_(k')) ) = sum_a pi(a divides S_(k')) = 1$）。因此，后置似然比因子可从期望中精确消去，仅需保留时刻 $k$ 之前的前缀乘积 $rho_(t + 1 : k - 1)$：
+   重要性采样比 $rho_(t + 1 : T - 1)$ 是沿时间步的连乘积，这是导致离轨多步估计方差随步数指数级增长的根本原因。将完整回报 $G_t = sum_(k = t + 1)^T gamma^(k - t - 1) R_k$ 展开，对第 $k$ 步的奖励项把连乘比拆分为前缀与后缀乘积 $rho_(t + 1 : T - 1) = rho_(t + 1 : k - 1) thin rho_(k : T - 1)$。由于在给定至时刻 $k$ 的历史轨迹 $H_k eq.dot (S_t, A_t, dots.h, S_k, R_k)$ 下，前缀 $rho_(t + 1 : k - 1)$ 与 $R_k$ 均为已知量（性质 P9），而后置似然比在行为分布 $b$ 下逐时间步从 $T - 1$ 倒推应用#link(<lem-2>)[引理 2] 满足 $bb(E)_b [frac(pi(A_(k') divides S_(k')), b(A_(k') divides S_(k'))) divides S_(k')] = sum_a b(a divides S_(k')) frac(pi(a divides S_(k')), b(a divides S_(k'))) = sum_a pi(a divides S_(k')) = 1$（$k' gt.eq k$），故 $bb(E)_b [rho_(k : T - 1) divides H_k] = 1$。由#link(<lem-1>)[引理 1] 与#link(<lem-2>)[引理 2] 逐项化简得：
    $
-     bb(E)_b [rho_(t + 1 : T - 1) G_t divides S_t, A_t] = bb(E)_b [sum_(k = t + 1)^T gamma^(k - t - 1) #mhl($rho_(t + 1 : k - 1)$) R_k divides S_t, A_t] .
+     bb(E)_b [rho_(t + 1 : T - 1) G_t divides S_t, A_t] & = sum_(k = t + 1)^T gamma^(k - t - 1) bb(E)_b [rho_(t + 1 : k - 1) R_k thin #mhlb($bb(E)_b [rho_(k : T - 1) divides H_k]$) divides S_t, A_t] \
+     & = bb(E)_b [sum_(k = t + 1)^T gamma^(k - t - 1) #mhl($rho_(t + 1 : k - 1)$) R_k divides S_t, A_t] .
    $ <eq-per-decision-is>
-   上式称为#strong[逐决策重要性采样（Per-Decision IS）]。它表明：时间步越靠后的奖励项 $R_k$，所乘的前缀似然比因子个数越多，引入的方差贡献也越大。综上所述，离轨估计的高方差主要源于两个因素：一是目标策略 $pi$ 与行为策略 $b$ 的分布偏离程度，二是连乘所跨越的有效时间步长。针对多步连乘方差失控的截断修正方案将在#link(<sec-offpolicy-multistep>)[第 6.7 节]详细讨论。
+   上式称为#strong[逐决策重要性采样（Per-Decision IS）]。它表明：时间步越靠后的奖励项 $R_k$，所乘的前缀似然比因子个数越多，引入的方差贡献也越大。综上，离轨估计的高方差主要源于两个因素：一是目标策略 $pi$ 与行为策略 $b$ 的分布偏离程度，二是连乘所跨越的有效时间步长。针对多步连乘方差失控的截断修正方案将在#link(<sec-offpolicy-multistep>)[第 6.7 节]详细讨论。
 
 2. #strong[无需重要性采样的结构判据]：
    并非所有离轨算法均需引入重要性采样比。似然比 $rho$ 的作用是修正#strong[策略层关于动作分布的期望]。若算法所构造的自举目标值 $y_k$ 本身不包含关于目标策略分布的采样期望，则无需乘以似然比。最具代表性的情形是基于#strong[贝尔曼最优方程]的单步自举目标（如 Q-Learning，见#link(<sec-td-action-value>)[第 6.6 节]）：
@@ -2028,14 +2493,14 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 路线三 · 基于随机近似的时序差分（TD）估计（模型未知：采样 + 自举）
+== 路线三：时序差分（TD）
 <sec-td-estimation>
 
 同轨蒙特卡洛的完整回报在首次访问协议下无偏，但存在两项固有缺陷：（1）必须等待整幕交互终止（$t = T$）后才能更新，无法应用于无终止状态的持续性任务（Continuing Tasks，$T = oo$）；（2）整幕回报 $G_t = R_(t + 1) + gamma R_(t + 2) + dots.h.c + gamma^(T - t - 1) R_T$ 累加了多达 $T - t$ 步的环境与策略随机性，方差随幕长增长；在离轨设定下，重要性采样比连乘（@eq-importance-sampling-ratio）还可使普通 IS 估计量方差无界。
 
 #strong[时序差分学习（Temporal-Difference Learning, TD）]将#link(<sec-bellman-exp-cond>)[第 3 章]与#link(<sec-bellman-opt>)[第 5 章]的条件期望形式贝尔曼方程（自举思想）与#link(<sec-robbins-monro-theory>)[第 6.1 节]的 Robbins-Monro 随机近似理论（采样求根）结合：以单步转移样本替代条件期望，并用当前估计自举后继价值，从而在模型未知时逐步在线更新价值估计。
 
-=== 状态价值的时序差分估计（TD(0)、$n$-步 TD 与 TD($lambda$)）
+=== 状态价值 TD 估计（TD(0) 至 TD($lambda$)）
 <sec-td-state-value>
 1. #strong[从 Robbins-Monro 随机近似导出 TD(0) 状态价值估计算法]：
    根据#link(<thm-3.3>)[定理 3.3] 的状态价值贝尔曼期望方程（条件期望形式 @eq-bellman-exp-vv），真实状态价值 $v_pi (s)$ 满足：
@@ -2075,7 +2540,7 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 核心扩展二 · 动作价值估计与无模型控制算法族（从期望评估到贪心最大化）
+== 扩展二：动作价值与无模型控制
 <sec-td-action-value>
 #link(<sec-td-estimation>)[第 6.5 节]所讨论的自举目标均围绕固定策略下状态价值的期望展开。如#link(<sec-mc-vq-comparison>)[第 6.3 节「状态价值与动作价值」小节]所述，在环境动力学模型未知的设定下，仅凭状态价值估计 $V(s)$ 无法直接导出贪心控制策略。本节系统阐述从动作价值评估走向无模型最优控制的算法谱系：通过将自举目标中的策略层期望算子替换为#strong[最大化算子 $max$]，智能体无需借助环境模型即可直接从动作价值估计 $Q(s, a)$ 中求解最优策略。
 
@@ -2138,7 +2603,7 @@ $ <eq-mc-ois-wis>
    - #strong[理论性质与所依方程]：底层不动点方程仍为贝尔曼最优方程 @eq-opt-cond-qq（属纯统计估计器层面的去偏修正，不改变算子不动点）；以双倍存储开销为代价消除了最大化高估偏差。
 
 5. #strong[从表格型随机近似到参数化函数近似（DQN 与半梯度更新）]：
-   当状态空间 $cal(S)$ 为高维或连续空间时，表格型存储不再可行，需采用参数化函数 $hat(v)(s; bold(theta))$ 或 $hat(q)(s, a; bold(theta))$（如深度神经网络）逼近价值函数。此时将目标网络参数 $bold(theta)^-$ 视为固定常数（即对自举目标不反传梯度的#strong[半梯度法]，Semi-gradient Method），对均方 TD 误差 $cal(L)(bold(theta)) = 1 / 2 [y_t^upright("TD") - hat(q)(S_t, A_t; bold(theta))]^2$ 执行随机梯度下降，即得到 #strong[DQN（Deep Q-Network）] 的参数更新律：
+   当状态空间 $cal(S)$ 为高维或连续空间时，表格型存储不再可行，需采用参数化函数 $hat(v)(s; bold(theta))$ 或 $hat(q)(s, a; bold(theta))$（如深度神经网络）逼近价值函数。此时将目标网络参数 $bold(theta)^-$ 视为固定常数（即对自举目标不反传梯度的#strong[半梯度法]，Semi-gradient Method），对均方 TD 误差 $cal(L)(bold(theta)) = frac(1, 2) [y_t^upright("TD") - hat(q)(S_t, A_t; bold(theta))]^2$ 执行随机梯度下降，即得到 #strong[DQN（Deep Q-Network）] 的参数更新律：
    $
      bold(theta)_(t + 1) = bold(theta)_t + #mhl($alpha$) [R_(t + 1) + gamma #mhl($max_(a' in cal(A))$) #mhlg($hat(q)(S_(t + 1), a'; bold(theta)^-)$) - hat(q)(S_t, A_t; bold(theta)_t)] #mhlb($nabla_(bold(theta)) hat(q)(S_t, A_t; bold(theta)_t)$) .
    $ <eq-dqn-update>
@@ -2150,7 +2615,7 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 核心扩展三 · 离轨多步估计的方差控制（截断重要性采样与回溯修正）
+== 扩展三：离轨多步方差控制
 <sec-offpolicy-multistep>
 #link(<sec-importance-sampling>)[第 6.4 节]表明，在离轨设定下乘以重要性采样比 $rho$ 可恢复多步回报期望的无偏性，但连乘结构（@eq-importance-sampling-ratio、@eq-per-decision-is）会导致估计方差随步数呈指数级增长；另一方面，#link(<sec-td-estimation>)[第 6.5 节]指出，引入多步自举回报（$n$-步 TD 与 TD($lambda$)）能够有效加快信用分配并降低单步自举偏差。当试图将“离轨数据复用”与“多步自举回报”相结合时，便面临乘性似然比带来的严重方差失控问题。
 
@@ -2198,7 +2663,7 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 三类估计方法的回溯结构对比与核心扩展总览
+== 估计算法回溯结构与总览
 <sec-estimation-comparison>
 综合#link(<sec-dp-fixed-point>)[第 6.2]--#link(<sec-offpolicy-multistep>)[6.7 节]，动态规划（DP）、蒙特卡洛（MC）与时序差分（TD）构成了强化学习价值估计的三类基本范式。三者在马尔可夫决策树上的回溯广度（Width）与深度（Depth）截然不同（见 @fig-dp-mc-td-backups），针对状态价值与动作价值的全部估计算法及统计特征汇总于 @tab-all-value-estimators。
 
@@ -2209,8 +2674,8 @@ $ <eq-mc-ois-wis>
     row-gutter: 3mm,
     align: center + top,
     text(size: 8.5pt)[*动态规划（DP）* \ 全宽 · 单步 · 精确期望 \ 自举 · 需模型 $p$],
-    text(size: 8.5pt)[*蒙特卡洛（MC）* \ 单轨 · 采样至终止 \ 不自举 · 免模型],
-    text(size: 8.5pt)[*时序差分（TD）* \ 单轨 · 单步采样 \ 自举 · 免模型],
+    text(size: 8.5pt)[*蒙特卡洛（MC）* \ 单轨 · 采样至终止 \ 不自举 · 无模型],
+    text(size: 8.5pt)[*时序差分（TD）* \ 单轨 · 单步采样 \ 自举 · 无模型],
     diagram(
       spacing: (5mm, 9mm),
       node-stroke: 0.8pt + accent,
@@ -2273,7 +2738,7 @@ $ <eq-mc-ois-wis>
     [$q_star$], [$Q$-值迭代 \ @eq-opt-explicit-qq],
     [$Q_(k+1)(s, a) arrow.l bb(E)_p [r + gamma max_(a') Q_k (s', a')]$],
     table.hline(stroke: 0.6pt + accent),
-    table.cell(rowspan: 4)[#strong[蒙特卡洛] \ （MC） \ #link(<prop-6.2>)[命题 6.2] \ 免模型 \ 不自举],
+    table.cell(rowspan: 4)[#strong[蒙特卡洛] \ （MC） \ #link(<prop-6.2>)[命题 6.2] \ 无模型 \ 不自举],
     [$v_pi$], [首次 / 每次访问 MC \ @eq-v-def],
     [$V(S_t) arrow.l V(S_t) + frac(1, N(S_t)) [G_t - V(S_t)]$ \ 首次访问无偏；每次访问渐近无偏],
     [$q_pi$], [MCES \ @eq-q-def + GPI],
@@ -2283,7 +2748,7 @@ $ <eq-mc-ois-wis>
     [$q_pi$], [离轨 MC（WIS） \ @eq-importance-sampling-ratio],
     [$W = rho_(t+1:T-1)$，$C arrow.l C + W$ \ $Q(S_t, A_t) arrow.l Q(S_t, A_t) + frac(W, C) [G_t - Q(S_t, A_t)]$ \ WIS 有偏、渐近无偏],
     table.hline(stroke: 0.6pt + accent),
-    table.cell(rowspan: 5)[#strong[随机近似] \ （TD） \ #link(<thm-6.1>)[定理 6.1] \ 免模型 \ 自举 \ 目标有偏],
+    table.cell(rowspan: 5)[#strong[随机近似] \ （TD） \ #link(<thm-6.1>)[定理 6.1] \ 无模型 \ 自举 \ 目标有偏],
     [$v_pi$], [TD(0) \ @eq-bellman-exp-vv],
     [$V(S_t) arrow.l V(S_t) + alpha [R_(t+1) + gamma V(S_(t+1)) - V(S_t)]$],
     [$v_pi$], [$n$ 步 TD、TD($lambda$) \ @eq-n-step-td、@eq-td-lambda-trace],
@@ -2341,7 +2806,7 @@ $ <eq-mc-ois-wis>
 // ============================================================
 //  第 7 章：策略梯度——直接对期望回报目标求导
 // ============================================================
-= 策略梯度：直接对期望回报目标求导
+= 策略梯度方法
 <sec-policy-gradient>
 
 #link(<sec-value-estimation>)[第 6 章]的三条估计路线均建立在同一个前提之上：将贝尔曼方程作为#strong[求解对象]，先估计出价值函数 $v_pi$ 或 $q_star$，再通过贪心算子导出控制策略。本章阐述强化学习的另一条核心范式：将策略显式建模为关于参数 $bold(theta)$ 的可微函数 $pi_bold(theta) (a divides s)$，直接对#strong[期望回报目标函数] $J(bold(theta))$ 求梯度并执行梯度上升。这一范式不再以求解贝尔曼不动点方程为目标，但全面复用了第 6 章所建立的期望估计工具——其统计估计的对象由“状态/动作价值”转化为“策略目标的梯度”。本章依次论述：记号与问题设定的局部扩展（#link(<sec-pg-setup>)[第 7.1 节]）、基于价值的方法在三类场景下的理论局限（#link(<sec-pg-motivation>)[第 7.2 节]）、策略梯度定理的严密推导（#link(<sec-pg-theorem>)[第 7.3 节]）、蒙特卡洛策略梯度 REINFORCE（#link(<sec-reinforce>)[第 7.4 节]）、状态基线与优势函数（#link(<sec-pg-baseline>)[第 7.5 节]）、Actor-Critic 架构与兼容函数近似（#link(<sec-actor-critic>)[第 7.6 节]）、广义优势估计 GAE（#link(<sec-gae>)[第 7.7 节]）、策略梯度与贝尔曼方程的理论边界（#link(<sec-pg-vs-bellman>)[第 7.8 节]），以及针对三类核心优化难题的代表性算法变体（#link(<sec-pg-variants>)[第 7.9 节]）。
@@ -2349,7 +2814,7 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 记号与设定的局部扩展
+== 记号与连续空间扩展
 <sec-pg-setup>
 
 第 1--6 章均假定动作空间 $cal(A)$ 为有限集、策略为离散概率分布 $pi(a divides s)$、期望运算写为有限求和。为涵盖#strong[连续动作空间]与#strong[参数化策略]，本章对记号作如下局部扩展（不改变前文约定）：
@@ -2369,7 +2834,7 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 方法动机：基于价值的控制方法在三类场景下的理论局限
+== 方法动机：值函数方法的局限
 <sec-pg-motivation>
 
 #link(<sec-value-estimation>)[第 6 章]的控制算法均遵循“先估计动作价值函数、再通过最大化算子提取策略”的间接范式。该范式在以下三类核心场景下面临根本性局限，而直接参数化策略的策略梯度方法则能够自然克服这些困难：
@@ -2403,7 +2868,7 @@ $ <eq-mc-ois-wis>
 
 #divider()
 
-== 策略梯度定理：将目标梯度表征为期望形式
+== 策略梯度定理
 <sec-pg-theorem>
 
 欲沿梯度方向 $nabla_bold(theta) J(bold(theta))$ 优化策略参数，面临两项核心理论障碍：其一，目标函数 $J(bold(theta))$ 定义为轨迹回报的期望，在无模型设定下无法解析求值，因此必须将梯度 $nabla_bold(theta) J(bold(theta))$ 本身也表征为可通过轨迹采样估计的#strong[数学期望形式]；其二，状态价值 $v_(pi_bold(theta)) (s)$ 对参数 $bold(theta)$ 存在复合依赖——既依赖于单步#strong[动作选择分布] $pi_bold(theta) (a divides s)$，又依赖于由策略变化所诱导的#strong[多步状态访问分布] $mu^(pi_bold(theta)) (s)$，而状态访问分布对 $bold(theta)$ 的导数涉及未知的环境转移概率 $p(s' divides s, a)$。以下引理 7.1 与定理 7.1 分别解决了这两项难题。
@@ -2421,7 +2886,12 @@ $
   & = nabla_bold(theta) integral_(cal(A)) pi_bold(theta) (a divides s) dif a = nabla_bold(theta) 1 = bold(0) .
 $ <eq-pg-score-zero>
 
-#strong[证明]：由微积分对数求导法则 $nabla_bold(theta) log pi_bold(theta) (a divides s) = frac(nabla_bold(theta) pi_bold(theta) (a divides s), pi_bold(theta) (a divides s))$，两边同乘 $pi_bold(theta) (a divides s)$ 即得 $nabla_bold(theta) pi_bold(theta) (a divides s) = pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s)$，代入左端积分立得 @eq-pg-log-derivative。取 $f(a) eq.triple 1$ 时，在满足控制收敛定理的正则条件下可交换微分与积分次序；由于概率密度归一化条件 $integral_(cal(A)) pi_bold(theta) (a divides s) dif a = 1$ 对任意 $bold(theta)$ 恒成立，故其关于 $bold(theta)$ 的梯度恒为零向量。$#h(2em) square.filled.medium$
+#strong[证明]：因支撑集上 $pi_bold(theta) (a divides s) > 0$，由复合函数对数求导法则有 $nabla_bold(theta) log pi_bold(theta) (a divides s) = frac(nabla_bold(theta) pi_bold(theta) (a divides s), pi_bold(theta) (a divides s))$，两边同乘 $pi_bold(theta) (a divides s)$ 得 $nabla_bold(theta) pi_bold(theta) (a divides s) = pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s)$。在左端积分中替换该导数项并按条件期望定义整理：
+$
+  integral_(cal(A)) f(a) nabla_bold(theta) pi_bold(theta) (a divides s) dif a & = integral_(cal(A)) f(a) [pi_bold(theta) (a divides s) nabla_bold(theta) log pi_bold(theta) (a divides s)] dif a \
+  & = integral_(cal(A)) pi_bold(theta) (a divides s) [f(a) nabla_bold(theta) log pi_bold(theta) (a divides s)] dif a = bb(E)_(A tilde.op pi_bold(theta) (dot.op divides s)) [f(A) nabla_bold(theta) log pi_bold(theta) (A divides s)] ,
+$
+即证 @eq-pg-log-derivative。特别取 $f(a) eq.triple 1$ 时，在满足控制收敛定理的正则条件下交换微分与积分次序，因概率密度归一化恒等式 $integral_(cal(A)) pi_bold(theta) (a divides s) dif a = 1$ 对任意 $bold(theta)$ 恒成立，其关于 $bold(theta)$ 的梯度恒为零向量，故 @eq-pg-score-zero 成立。$#h(1.5em) square.filled.medium$
 
 对数导数恒等式（@eq-pg-log-derivative）是策略梯度理论的核心桥梁：它将概率测度的微分算子转化为该测度下的期望算子，从而使#link(<sec-value-estimation>)[第 6 章]的全部期望估计方法均可直接用于梯度估计。其中随机向量 $nabla_bold(theta) log pi_bold(theta) (A divides S)$ 在数理统计中称为#strong[得分函数]（Score Function）。
 
@@ -2448,21 +2918,31 @@ $ <eq-pg-theorem-expectation>
   $
     nabla_bold(theta) q_(pi_bold(theta)) (s, a) = gamma sum_(s' in cal(S), thin r in cal(R)) p(s', r divides s, a) nabla_bold(theta) v_(pi_bold(theta)) (s') = gamma sum_(s' in cal(S)) p(s' divides s, a) nabla_bold(theta) v_(pi_bold(theta)) (s') .
   $ <eq-pg-proof-step2>
-  将 @eq-pg-proof-step2 代回 @eq-pg-proof-step1 的第二项，并将关于 $a$ 的积分与关于 $s'$ 的求和合并为策略 $pi_bold(theta)$ 诱导的单步状态转移概率 $Pr(S_1 = s' divides S_0 = s, pi_bold(theta)) = integral_(cal(A)) pi_bold(theta) (a divides s) p(s' divides s, a) dif a$，可得状态价值梯度的自递推方程：
+  把 @eq-pg-proof-step2 合入 @eq-pg-proof-step1 的第二项，交换关于有限集 $cal(S)$ 的求和与关于 $cal(A)$ 的积分，并记策略 $pi_bold(theta)$ 诱导的单步状态转移概率为 $Pr(S_1 = s' divides S_0 = s, pi_bold(theta)) eq.dot integral_(cal(A)) pi_bold(theta) (a divides s) p(s' divides s, a) dif a$，得到状态价值梯度的线性自递推方程：
   $
-    nabla_bold(theta) v_(pi_bold(theta)) (s) = phi(s) + gamma sum_(s' in cal(S)) Pr(S_1 = s' divides S_0 = s, pi_bold(theta)) nabla_bold(theta) v_(pi_bold(theta)) (s') .
+    nabla_bold(theta) v_(pi_bold(theta)) (s) & = phi(s) + integral_(cal(A)) pi_bold(theta) (a divides s) [gamma sum_(s' in cal(S)) p(s' divides s, a) nabla_bold(theta) v_(pi_bold(theta)) (s')] dif a \
+    & = phi(s) + gamma sum_(s' in cal(S)) (integral_(cal(A)) pi_bold(theta) (a divides s) p(s' divides s, a) dif a) nabla_bold(theta) v_(pi_bold(theta)) (s') \
+    & = phi(s) + gamma sum_(s' in cal(S)) Pr(S_1 = s' divides S_0 = s, pi_bold(theta)) nabla_bold(theta) v_(pi_bold(theta)) (s') .
   $ <eq-pg-proof-recursion>
   上式与#link(<sec-bellman-exp-cond>)[第 3 章]的状态价值贝尔曼期望方程具有完全相同的线性递推结构（未知向量为 $nabla_bold(theta) v_(pi_bold(theta)) (s)$，单步源项为 $phi(s)$）。
 
 + #strong[第三步：级数展开自递推关系并合并为折扣状态访问测度。] 对 @eq-pg-proof-recursion 沿时间步反复展开（由 $gamma in [0, 1)$ 及有界性条件保证级数绝对收敛，对应#link(<sec-math-comparison-contraction>)[第 5.4 节]的 Neumann 级数展开 $(I - gamma P_pi)^(-1) = sum_(t = 0)^oo (gamma P_pi)^t$）：
   $
-    nabla_bold(theta) v_(pi_bold(theta)) (s) = sum_(t = 0)^oo gamma^t sum_(s' in cal(S)) Pr(S_t = s' divides S_0 = s, pi_bold(theta)) phi(s') .
+    nabla_bold(theta) v_(pi_bold(theta)) (s) & = phi(s) + gamma sum_(s_1 in cal(S)) Pr(S_1 = s_1 divides S_0 = s, pi_bold(theta)) \
+    & #h(3.5em) dot.op [phi(s_1) + gamma sum_(s_2 in cal(S)) Pr(S_2 = s_2 divides S_1 = s_1, pi_bold(theta)) nabla_bold(theta) v_(pi_bold(theta)) (s_2)] \
+    & = sum_(t = 0)^oo gamma^t sum_(s' in cal(S)) Pr(S_t = s' divides S_0 = s, pi_bold(theta)) phi(s') .
   $ <eq-pg-proof-unrolled>
-  将 @eq-pg-proof-unrolled 代入目标梯度 $nabla_bold(theta) J(bold(theta)) = sum_s d_0 (s) nabla_bold(theta) v_(pi_bold(theta)) (s)$（因初始分布 $d_0$ 与 $bold(theta)$ 无关），并交换求和次序：
+  由初始分布 $d_0$ 与 $bold(theta)$ 无关，对目标函数 @eq-pg-objective 两边求梯度并合入 @eq-pg-proof-unrolled，交换求和次序即证得 @eq-pg-theorem-sum：
   $
-    nabla_bold(theta) J(bold(theta)) = sum_(s' in cal(S)) underbrace((sum_(t = 0)^oo gamma^t sum_(s in cal(S)) d_0 (s) Pr(S_t = s' divides S_0 = s, pi_bold(theta))), = thin mu^(pi_bold(theta)) (s') thin upright("（由式 ") #ref(<eq-pg-state-visitation>) upright("）")) phi(s') = sum_(s' in cal(S)) mu^(pi_bold(theta)) (s') phi(s') ,
+    nabla_bold(theta) J(bold(theta)) & = sum_(s in cal(S)) d_0 (s) nabla_bold(theta) v_(pi_bold(theta)) (s) = sum_(s' in cal(S)) underbrace((sum_(t = 0)^oo gamma^t sum_(s in cal(S)) d_0 (s) Pr(S_t = s' divides S_0 = s, pi_bold(theta))), = thin mu^(pi_bold(theta)) (s') thin upright("（由式 ") #ref(<eq-pg-state-visitation>) upright("）")) phi(s') \
+    & = sum_(s' in cal(S)) mu^(pi_bold(theta)) (s') integral_(cal(A)) nabla_bold(theta) pi_bold(theta) (a divides s') thin q_(pi_bold(theta)) (s', a) dif a .
   $
-  此即 @eq-pg-theorem-sum；再对内层积分应用#link(<lem-7.1>)[引理 7.1] 并代入 $mu^(pi_bold(theta)) (s) = frac(1, 1 - gamma) d^(pi_bold(theta)) (s)$，即证得 @eq-pg-theorem-expectation。$#h(2em) square.filled.medium$
+  进一步对内层积分应用#link(<lem-7.1>)[引理 7.1]（@eq-pg-log-derivative），并利用归一化折扣状态分布关系 $mu^(pi_bold(theta)) (s) = frac(1, 1 - gamma) d^(pi_bold(theta)) (s)$（@eq-pg-state-visitation）化为双重期望：
+  $
+    nabla_bold(theta) J(bold(theta)) & = frac(1, 1 - gamma) sum_(s in cal(S)) d^(pi_bold(theta)) (s) integral_(cal(A)) pi_bold(theta) (a divides s) q_(pi_bold(theta)) (s, a) nabla_bold(theta) log pi_bold(theta) (a divides s) dif a \
+    & = frac(1, 1 - gamma) bb(E)_(S tilde d^(pi_bold(theta)), A tilde pi_bold(theta)) [#mhlg($q_(pi_bold(theta)) (S, A)$) #mhl($nabla_bold(theta) log pi_bold(theta) (A divides S)$)] ,
+  $
+  即证得 @eq-pg-theorem-expectation。$#h(2em) square.filled.medium$
 
 #strong[关于状态分布参数依赖项的化简机理]：在性能目标 $J(bold(theta)) = sum_s d_0 (s) v_(pi_bold(theta)) (s)$ 中，策略参数 $bold(theta)$ 改变不仅影响单步动作选择，还会改变未来各时刻访问各状态的概率分布。上述证明严格表明，这一状态分布对参数的变化率#strong[并未被忽略或近似丢弃]：在第二步（@eq-pg-proof-step2）中，借助贝尔曼桥接方程将未来状态分布对 $bold(theta)$ 的依赖转化为后继状态价值的导数 $gamma sum_(s') p(s' divides s, a) nabla_bold(theta) v_(pi_bold(theta)) (s')$，进而在第三步（@eq-pg-proof-unrolled）通过无穷级数展开，将所有时间步上的链式求导项精确加总并吸收进折扣状态访问测度 $mu^(pi_bold(theta)) (s)$ 之中。若从轨迹联合概率密度直接求导，亦可导出完全等价的结论（见#link(<sec-reinforce>)[第 7.4 节]）。
 
@@ -2470,7 +2950,7 @@ $ <eq-pg-theorem-expectation>
 
 #divider()
 
-== REINFORCE：策略空间中的蒙特卡洛梯度估计
+== REINFORCE 蒙特卡洛梯度
 <sec-reinforce>
 
 #link(<thm-7.1>)[定理 7.1] 将策略梯度表示为关于折扣状态分布与策略分布的数学期望，接下来的核心任务便是从交互轨迹样本中估计该期望。最直接的无偏采样方案与#link(<sec-mc-estimation>)[第 6.3 节]的蒙特卡洛方法完全对应：沿当前策略采集完整轨迹，并以真实折扣回报 $G_t$ 作为动作价值 $q_(pi_bold(theta)) (S_t, A_t)$ 的无偏样本。
@@ -2487,7 +2967,13 @@ $
   & = bb(E)_(S_t, A_t) [gamma^t #mhlg($q_(pi_bold(theta)) (S_t, A_t)$) nabla_bold(theta) log pi_bold(theta) (A_t divides S_t)] \
   & = sum_(s in cal(S)) gamma^t Pr(S_t = s divides pi_bold(theta), d_0) integral_(cal(A)) pi_bold(theta) (a divides s) q_(pi_bold(theta)) (s, a) nabla_bold(theta) log pi_bold(theta) (a divides s) dif a .
 $
-对所有时间步 $t$ 求和（在分幕任务中 $t gt.eq T$ 时奖励与终止态得分贡献为零，故 $sum_(t = 0)^(T - 1)$ 与 $sum_(t = 0)^oo$ 一致），由线性性（P13）交换期望与求和，并代入折扣状态访问测度定义 $mu^(pi_bold(theta)) (s) = sum_(t = 0)^oo gamma^t Pr(S_t = s divides pi_bold(theta), d_0)$（@eq-pg-state-visitation）及对数导数恒等式（#link(<lem-7.1>)[引理 7.1]），即得 @eq-pg-theorem-sum。$#h(2em) square.filled.medium$
+对所有时间步 $t$ 求和（在分幕任务中将终止态 $S_T$ 视为零奖励自环态且终止后无决策动作贡献，故 $sum_(t = 0)^(T - 1)$ 与 $sum_(t = 0)^oo$ 一致），由期望与收敛级数交换律（P13）、折扣状态访问测度定义 @eq-pg-state-visitation 及对数导数恒等式（#link(<lem-7.1>)[引理 7.1]）逐项化简：
+$
+  & bb(E)_(tau tilde pi_bold(theta)) [sum_(t = 0)^(T - 1) gamma^t G_t nabla_bold(theta) log pi_bold(theta) (A_t divides S_t)] \
+  & = sum_(t = 0)^oo sum_(s in cal(S)) gamma^t Pr(S_t = s divides pi_bold(theta), d_0) integral_(cal(A)) pi_bold(theta) (a divides s) q_(pi_bold(theta)) (s, a) nabla_bold(theta) log pi_bold(theta) (a divides s) dif a \
+  & = sum_(s in cal(S)) underbrace((sum_(t = 0)^oo gamma^t Pr(S_t = s divides pi_bold(theta), d_0)), = thin mu^(pi_bold(theta)) (s)) integral_(cal(A)) nabla_bold(theta) pi_bold(theta) (a divides s) thin q_(pi_bold(theta)) (s, a) dif a = nabla_bold(theta) J(bold(theta)) ,
+$
+最后一步由#link(<thm-7.1>)[定理 7.1]（@eq-pg-theorem-sum）成立。$#h(2em) square.filled.medium$
 
 基于单条采样轨迹的 REINFORCE 随机梯度上升更新律为（当步长序列 $alpha_k$ 满足 @eq-rm-step-conditions 时，由 Robbins-Monro 随机近似理论保证收敛于 $J(bold(theta))$ 的平稳点）：
 $
@@ -2502,7 +2988,7 @@ $ <eq-pg-reinforce-update>
 
 #divider()
 
-== 状态基线与优势函数：无偏方差缩减机制
+== 状态基线与优势函数
 <sec-pg-baseline>
 
 REINFORCE 梯度估计量高方差的根源在于：完整回报 $G_t$ 不仅包含“在状态 $S_t$ 选择特定动作 $A_t$ 的相对优劣”，还混入了由状态 $S_t$ 本身的基础价值水平所决定的基准偏移。通过从动作价值（或回报）中减去一个#strong[仅依赖于状态 $S_t$、不依赖于当前动作 $A_t$ 的基线函数（Baseline）$b(S_t)$]，可在严格保持梯度期望不变的前提下大幅缩减估计方差。
@@ -2517,7 +3003,14 @@ $
   #eqbox([$ nabla_bold(theta) J(bold(theta)) = frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [(q_(pi_bold(theta)) (S, A) - b(S)) nabla_bold(theta) log pi_bold(theta) (A divides S)] $])
 $ <eq-pg-baseline-gradient>
 
-#strong[证明]：在给定状态 $S = s$ 的条件下，$b(s)$ 关于动作随机变量 $A$ 为条件已知常数（性质 P9），可直接提取至积分（期望）号外；剩余积分项由#link(<lem-7.1>)[引理 7.1] 的零均值性质（@eq-pg-score-zero，源于概率密度恒归一化 $integral_(cal(A)) pi_bold(theta) (a divides s) dif a equiv 1$）精确等于零向量。将 @eq-pg-baseline-zero 代入 @eq-pg-theorem-expectation 即得 @eq-pg-baseline-gradient。$#h(2em) square.filled.medium$
+#strong[证明]：在给定状态 $S = s$ 的条件下，$b(s)$ 关于动作随机变量 $A$ 为条件已知常数（性质 P9），可直接提取至积分（期望）号外；剩余积分项由#link(<lem-7.1>)[引理 7.1] 的零均值性质（@eq-pg-score-zero，源于概率密度恒归一化 $integral_(cal(A)) pi_bold(theta) (a divides s) dif a equiv 1$）精确等于零向量，故 @eq-pg-baseline-zero 成立。进而展开 @eq-pg-baseline-gradient 右端，由#link(<lem-1>)[引理 1] 拆分为两项并对基线项应用#link(<lem-2>)[引理 2]（先对给定 $S$ 下的 $A$ 求条件期望）：
+$
+  & frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [(q_(pi_bold(theta)) (S, A) - b(S)) nabla_bold(theta) log pi_bold(theta) (A divides S)] \
+  & = frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [q_(pi_bold(theta)) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S)] \
+  & #h(1.5em) - frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta))) [underbrace(bb(E)_(A tilde.op pi_bold(theta) (dot.op divides S)) [b(S) nabla_bold(theta) log pi_bold(theta) (A divides S)], = thin bold(0) thin upright("（由式 ") #ref(<eq-pg-baseline-zero>) upright("）"))] \
+  & = frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [q_(pi_bold(theta)) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S)] = nabla_bold(theta) J(bold(theta)) ,
+$
+最后一步由策略梯度定理（@eq-pg-theorem-expectation）成立。$#h(2em) square.filled.medium$
 
 理论与实践中最自然的基线选择是当前策略下的#strong[状态价值函数] $b(s) = v_(pi_bold(theta)) (s)$：$v_(pi_bold(theta)) (s)$ 表征智能体在状态 $s$ 下遵循策略 $pi_bold(theta)$ 所能获得的平均期望回报，而 $q_(pi_bold(theta)) (s, a)$ 表征在状态 $s$ 显式选定动作 $a$ 后再遵循策略 $pi_bold(theta)$ 所获得的期望回报。二者之差定义为#strong[优势函数]（Advantage Function）：
 $
@@ -2540,7 +3033,7 @@ $ <eq-pg-advantage-td>
 
 #divider()
 
-== Actor-Critic 架构与兼容函数近似定理
+== Actor-Critic 与兼容近似
 <sec-actor-critic>
 
 #strong[演员-评论家（Actor-Critic）]架构将策略梯度（#link(<sec-pg-theorem>)[第 7.3 节]）与基于自举的价值估计（#link(<sec-td-estimation>)[第 6.5 节]）有机结合：#strong[Actor（演员）]维护参数化策略 $pi_bold(theta) (a divides s)$ 并沿策略梯度方向更新参数 $bold(theta)$；#strong[Critic（评论家）]维护参数化价值函数 $hat(v)(s; bold(w))$（或 $hat(q)(s, a; bold(w))$），利用第 6 章的时序差分方法更新参数 $bold(w)$，为 Actor 提供低方差的优势函数（或动作价值）估计。
@@ -2569,15 +3062,24 @@ $ <eq-pg-critic-update>
    $
      nabla_bold(w) cal(E)(bold(w)) = bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [(hat(A)_bold(w) (S, A) - A^(pi_bold(theta)) (S, A)) #mhl($nabla_bold(w) hat(A)_bold(w) (S, A)$)] = bold(0) .
    $ <eq-pg-compatible-orthogonality>
-则将 @eq-pg-compatibility-cond 代入 @eq-pg-compatible-orthogonality 并移项，立得用近似器 $hat(A)_bold(w)$ 替换真实优势函数后计算的策略梯度#strong[精确等于]真实策略梯度（零逼近偏差）：
+则用近似器 $hat(A)_bold(w)$ 替换真实优势函数后计算的策略梯度#strong[精确等于]真实策略梯度（零逼近偏差）：
 $
   #eqbox([$
-    frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [#mhlg($hat(A)_bold(w) (S, A)$) #mhl($nabla_bold(theta) log pi_bold(theta) (A divides S)$)] \
-    & = frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [A^(pi_bold(theta)) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S)] \
-    & = nabla_bold(theta) J(bold(theta))
+    frac(1, 1 - gamma) bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [#mhlg($hat(A)_bold(w) (S, A)$) #mhl($nabla_bold(theta) log pi_bold(theta) (A divides S)$)] = nabla_bold(theta) J(bold(theta))
   $])
 $ <eq-pg-compatible-exact-grad>
-此外，将 $hat(A)_bold(w) (S, A) = [nabla_bold(theta) log pi_bold(theta) (A divides S)]^top bold(w)$ 代入上式左端可得 $(1 - gamma)^(-1) bold(F)(bold(theta)) bold(w) = nabla_bold(theta) J(bold(theta))$，其中 $bold(F)(bold(theta)) eq.dot bb(E)_(d^(pi_bold(theta)), pi_bold(theta)) [nabla_bold(theta) log pi_bold(theta) (nabla_bold(theta) log pi_bold(theta))^top]$ 为策略分布的 #strong[Fisher 信息矩阵]，故最优兼容参数向量 $bold(w) = (1 - gamma) bold(F)(bold(theta))^(-1) nabla_bold(theta) J(bold(theta))$ 恰对应于 Amari 意义下的#strong[自然策略梯度（Natural Policy Gradient）]方向。
+
+#strong[证明]：在正交性平稳条件 @eq-pg-compatible-orthogonality 中利用梯度兼容性条件 @eq-pg-compatibility-cond 替换 $nabla_bold(w) hat(A)_bold(w) (S, A)$，并由期望线性性（#link(<lem-1>)[引理 1]）拆项移项：
+$
+  bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [(hat(A)_bold(w) (S, A) - A^(pi_bold(theta)) (S, A)) nabla_bold(theta) log pi_bold(theta) (A divides S)] & = bold(0) \
+  arrow.r.double quad bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [hat(A)_bold(w) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S)] & = bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [A^(pi_bold(theta)) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S)] .
+$
+两边同乘 $frac(1, 1 - gamma)$，并由优势函数定义 $A^(pi_bold(theta)) (S, A) = q_(pi_bold(theta)) (S, A) - v_(pi_bold(theta)) (S)$（@eq-pg-advantage-def）及带状态基线的策略梯度公式（#link(<prop-7.2>)[命题 7.2]，@eq-pg-baseline-gradient，取 $b(S) = v_(pi_bold(theta)) (S)$），右端精确等于 $nabla_bold(theta) J(bold(theta))$，证得 @eq-pg-compatible-exact-grad。
+此外，在线性兼容参数化下有标量对称关系 $hat(A)_bold(w) (S, A) nabla_bold(theta) log pi_bold(theta) (A divides S) = nabla_bold(theta) log pi_bold(theta) (A divides S) [nabla_bold(theta) log pi_bold(theta) (A divides S)]^top bold(w)$，合入 @eq-pg-compatible-exact-grad 左端并将常数参数向量 $bold(w)$ 提到期望号外：
+$
+  frac(1, 1 - gamma) underbrace(bb(E)_(S tilde.op d^(pi_bold(theta)), A tilde.op pi_bold(theta)) [nabla_bold(theta) log pi_bold(theta) (A divides S) (nabla_bold(theta) log pi_bold(theta) (A divides S))^top], eq.dot thin bold(F)(bold(theta))) bold(w) = nabla_bold(theta) J(bold(theta)) ,
+$
+其中 $bold(F)(bold(theta))$ 为策略分布的 #strong[Fisher 信息矩阵]。当 $bold(F)(bold(theta))$ 正定可逆时，解得最优兼容参数向量 $bold(w) = (1 - gamma) bold(F)(bold(theta))^(-1) nabla_bold(theta) J(bold(theta))$，恰对应于 Amari 意义下的#strong[自然策略梯度（Natural Policy Gradient）]方向。$#h(1.5em) square.filled.medium$
 
 #figure(
   caption: [Actor-Critic 架构中四类优势函数估计器与第 6 章价值估计方法的对应关系。随着自举步数增加，自举偏差递减而采样方差递增；GAE 通过参数 $lambda in [0, 1]$ 在该谱系上实现连续插值],
@@ -2598,7 +3100,7 @@ $ <eq-pg-compatible-exact-grad>
 
 #divider()
 
-== 广义优势估计（GAE）：多步优势估计的指数加权平均
+== 广义优势估计（GAE）
 <sec-gae>
 
 在 Actor-Critic 框架中，一步 TD 优势估计方差低但受 Critic 逼近误差导致的自举偏差影响较大，而蒙特卡洛优势估计虽无自举偏差但方差随轨迹长度急剧增长。与#link(<sec-td-estimation>)[第 6.5 节]利用 TD($lambda$) 统一一步 TD 与蒙特卡洛的价值估计完全平行，Schulman et al. (2016) 提出的#strong[广义优势估计]（Generalized Advantage Estimation, GAE）通过对所有步长 $n$ 的 $n$-步优势估计量做几何加权平均，引入连续插值参数 $lambda in [0, 1]$ 实现偏差与方差的平滑调节。
@@ -2607,7 +3109,12 @@ $ <eq-pg-compatible-exact-grad>
 $
   #eqbox([$ hat(A)_t^((n)) eq.dot sum_(k = 0)^(n - 1) gamma^k R_(t + k + 1) + gamma^n V(S_(t + n)) - V(S_t) = sum_(l = 0)^(n - 1) gamma^l delta_(t + l)^V $])
 $ <eq-pg-nstep-advantage>
-（展开右端可见，中间项 $+ gamma^l V(S_(t + l))$ 与后一时刻的 $- gamma^l V(S_(t + l))$ 逐项正负抵消，仅余首项 $-V(S_t)$ 与末项 $gamma^n V(S_(t + n))$。）
+#strong[推导（裂项相消恒等式）]：把 $delta_(t + l)^V = R_(t + l + 1) + gamma V(S_(t + l + 1)) - V(S_(t + l))$ 放入右端有限和，分离奖励和与首尾错位价值和：
+$
+  sum_(l = 0)^(n - 1) gamma^l delta_(t + l)^V & = sum_(l = 0)^(n - 1) gamma^l R_(t + l + 1) + sum_(l = 0)^(n - 1) gamma^(l + 1) V(S_(t + l + 1)) - sum_(l = 0)^(n - 1) gamma^l V(S_(t + l)) \
+  & = sum_(l = 0)^(n - 1) gamma^l R_(t + l + 1) + sum_(m = 1)^n gamma^m V(S_(t + m)) - [V(S_t) + sum_(l = 1)^(n - 1) gamma^l V(S_(t + l))] \
+  & = sum_(l = 0)^(n - 1) gamma^l R_(t + l + 1) + gamma^n V(S_(t + n)) - V(S_t) = hat(A)_t^((n)) .
+$
 
 #strong[定义 7.1（广义优势估计，GAE）] <def-gae> 给定折扣因子 $gamma in [0, 1]$ 与权衡参数 $lambda in [0, 1]$，广义优势估计量 $hat(A)_t^upright("GAE") (gamma, lambda)$ 定义为各步 TD 误差以 $(gamma lambda)^l$ 为权重的无穷级数（在分幕任务中求和至终止步 $T - t - 1$）：
 $
@@ -2628,11 +3135,11 @@ $
 - #strong[当 $lambda = 0$ 时]：@eq-pg-gae 仅保留 $l = 0$ 的首项，即 $hat(A)_t^upright("GAE") (gamma, 0) = delta_t^V = R_(t + 1) + gamma V(S_(t + 1)) - V(S_t)$，完全退化为一步 TD 优势估计（方差最小，受 $V$ 的逼近偏差影响最大）。
 - #strong[当 $lambda = 1$ 时]：@eq-pg-gae 化为 $hat(A)_t^upright("GAE") (gamma, 1) = sum_(l = 0)^oo gamma^l delta_(t + l)^V = G_t - V(S_t)$（即 @eq-pg-nstep-advantage 在 $n arrow.r oo$ 时的极限），完全退化为带基线的蒙特卡洛优势估计（无论 $V$ 是否有偏，估计量在期望意义下均不引入自举偏差，但方差最大）。
 
-综上所述，@tab-pg-advantage-estimators 中的各类优势估计器均可视为同一参数谱系下的特例，GAE 在优势函数空间中的角色与#link(<sec-td-estimation>)[第 6.5 节] TD($lambda$) 在状态价值空间中的角色严格对偶。需要强调的是，参数 $lambda$ 仅调节#strong[优势估计量 $hat(A)_t$ 的偏差-方差权衡]，并不改变底层策略梯度定理（@eq-pg-theorem-expectation）的目标形式。
+综上，@tab-pg-advantage-estimators 中的各类优势估计器均属同一参数谱系下的特例，GAE 在优势函数空间中的角色与#link(<sec-td-estimation>)[第 6.5 节] TD($lambda$) 在状态价值空间中的角色严格对偶。参数 $lambda$ 仅调节#strong[优势估计量 $hat(A)_t$ 的偏差-方差权衡]，并不改变底层策略梯度定理（@eq-pg-theorem-expectation）的目标形式。
 
 #divider()
 
-== 策略梯度与贝尔曼方程的理论边界辨析
+== 策略梯度与贝尔曼方程的边界
 <sec-pg-vs-bellman>
 
 #link(<sec-mdp>)[第 1]--#link(<sec-value-estimation>)[6 章]的核心主线是#strong[求解贝尔曼方程]：将贝尔曼期望方程或贝尔曼最优方程视为价值空间上的算子不动点方程 $x = cal(T) x$，通过精确迭代或随机近似求解 $v_pi, q_pi, v_star, q_star$。本章的策略梯度方法则遵循另一条独立主线，为避免概念混淆，需严格厘清二者之间的理论边界：
@@ -2660,7 +3167,7 @@ $
     table.hline(stroke: 0.6pt + accent),
     [TRPO / PPO], [基于 Critic 的广义优势估计 GAE（@eq-pg-gae）], [同上，经由 TD($lambda$) 递推], [仅 Critic 辅助估计],
     table.hline(stroke: 0.6pt + accent),
-    [GRPO 算法族（#link(<sec-rlvr-lineage>)[第 7.10 节]）], [同一提示下组内标准化回报，广播为序列内各 token 的优势], [无（以组内经验均值替代 $v_pi$，无需 Critic 网络）], [否（完全无需自举）],
+    [GRPO 算法族（#link(<sec-rlvr-lineage>)[第 7.10 节]）], [同一提示下组内标准化回报，广播为序列内各词元的优势], [无（以组内经验均值替代 $v_pi$，无需 Critic 网络）], [否（完全无需自举）],
     table.hline(stroke: 0.6pt + accent),
     [SAC], [由软贝尔曼方程估计的软动作价值 $q_upright("soft")^pi$ 与软状态价值 $v_upright("soft")^pi$], [软贝尔曼期望方程（@eq-pg-soft-bellman）], [是（Critic 求解软不动点）],
   )),
@@ -2668,13 +3175,13 @@ $
 
 #divider()
 
-== 策略梯度的重要扩展变体：信任域约束、确定性策略与最大熵正则
+== 策略梯度的三类扩展变体
 <sec-pg-variants>
 
 #link(<sec-pg-theorem>)[第 7.3]--#link(<sec-gae>)[7.7 节]建立了策略梯度与 Actor-Critic 的基础理论框架：@eq-pg-theorem-expectation 给出了无偏梯度表征，@eq-pg-baseline-gradient 通过状态基线降低了方差，@eq-pg-ac-update 实现了在线自举更新，@eq-pg-gae 提供了偏差-方差的连续权衡。然而，在复杂的非凸深度强化学习优化中，直接沿一阶梯度更新仍面临三类核心挑战：其一，参数空间步长过大导致策略分布剧烈偏移与性能塌缩；其二，高维连续动作空间中随机策略积分方差较大；其三，纯回报目标缺乏显式探索激励导致策略熵过早退化。以下三类代表性算法变体分别针对这三项核心问题构建了相应的数学修正机制。
 其中，第一类变体所提出的裁剪代理目标（Clipped Surrogate Objective）在大语言模型的可验证奖励强化学习（RLVR）中被广泛沿用，并进一步演化出四代代表性算法（详见#link(<sec-rlvr-lineage>)[第 7.10 节]）。
 
-=== 变体一：策略更新步长失控与信任域约束 —— TRPO 与 PPO
+=== 变体一：信任域约束（TRPO 与 PPO）
 
 #strong[核心问题]：性能目标 $J(bold(theta))$ 关于深度神经网络参数 $bold(theta)$ 高度非凸，且欧氏参数空间的距离与策略概率分布空间的距离（如 KL 散度）之间不存在一致的比例关系。在标准梯度上升中，即使欧氏参数步长很小，也可能导致策略分布 $pi_bold(theta) (dot.op divides s)$ 发生剧烈跳变；而在强化学习中，一旦新策略劣化，后续交互将采集到低质量轨迹分布的数据，引发不可逆的#strong[性能塌缩（Performance Collapse）]。问题的本质在于一阶梯度仅在旧策略分布 $pi_(bold(theta)_upright("old"))$ 的局部邻域内有效。
 
@@ -2694,7 +3201,7 @@ $
 
 #strong[统计代价与理论性质]：TRPO 需在每步更新中利用共轭梯度法近似求解 Fisher 信息矩阵线性方程组并执行回溯线搜索，计算开销较大；PPO 仅需一阶随机梯度更新，但硬裁剪操作在边界处截断了梯度，引入了一定的渐近偏差，且有效更新步幅对超参数 $epsilon$ 较为敏感。两类方法均保持了底层贝尔曼方程的角色不变——Critic 模块依然依据贝尔曼期望方程（经由 GAE，@eq-pg-gae）估计优势函数。
 
-=== 变体二：连续动作空间下的解析最大化与确定性策略梯度 —— DDPG 与 TD3
+=== 变体二：确定性策略梯度（DDPG 与 TD3）
 
 #strong[核心问题]：如#link(<sec-pg-motivation>)[第 7.2 节]所述，在连续动作空间 $cal(A) subset.eq bb(R)^m$ 中，基于价值的 Q-Learning 无法直接解析求解 $max_(a in cal(A)) Q(s, a)$；而随机策略梯度（@eq-pg-theorem-expectation）则需同时在状态空间与连续动作空间上采样积分，在高维动作空间中方差较大、样本效率受限。
 
@@ -2706,7 +3213,7 @@ $ <eq-pg-dpg>
 
 #strong[统计代价与理论性质]：由于确定性策略 $mu_bold(theta) (s)$ 自身不具备随机探索能力，必须采用叠加外部噪声的行为策略（如 $b(s) = mu_bold(theta) (s) + cal(N)(0, sigma^2)$）进行离轨采样，并通过基于动作价值贝尔曼期望方程的离轨 Critic（如 #strong[DDPG]，Lillicrap et al., 2016）训练价值网络 $Q_bold(w) (s, a)$。然而，在函数近似下，Actor 持续沿 $nabla_a Q_bold(w)$ 方向寻优会迅速利用并放大 Critic 网络的局部高估误差（即#link(<sec-td-action-value>)[第 6.6 节]第 4 项最大化偏差的连续空间对应物）。为此，#strong[TD3]（Twin Delayed DDPG，Fujimoto et al., 2018）引入截断双 Critic 网络（取 $min_(i = 1, 2) Q_(bold(w)_i) (S_(t + 1), tilde(a))$ 作为贝尔曼自举目标）、目标策略平滑正则与延迟 Actor 更新三项机制以抑制高估发散。
 
-=== 变体三：熵正则化与最大熵强化学习 —— SAC 与软贝尔曼方程
+=== 变体三：最大熵强化学习（SAC）
 
 #strong[核心问题]：标准期望回报目标 @eq-pg-objective 仅最大化累积奖励，缺乏维持策略随机性的内生机制。在训练过程中，策略分布容易过早塌缩为近乎确定性的单峰分布，导致探索停滞并陷入局部次优解；此外，在存在多条等价最优路径（多峰最优）或外部扰动的环境中，保持适度的策略熵能够显著提升控制鲁棒性。
 
@@ -2719,9 +3226,11 @@ $
   #eqbox([$ q_upright("soft")^pi (s, a) = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) + gamma #mhlg($v_upright("soft")^pi (S_(t + 1))$) divides S_t = s, A_t = a] $]) \
   #eqbox([$ v_upright("soft")^pi (s) = bb(E)_(A_t tilde.op pi(dot.op divides s)) [#mhlg($q_upright("soft")^pi (s, A_t)$) - #mhl($alpha log pi (A_t divides s)$)] $])
 $ <eq-pg-soft-bellman>
-将 @eq-pg-soft-bellman 的第二式（$v_upright("soft")^pi arrow.r q_upright("soft")^pi$ 桥接式，其中已包含状态 $S_(t + 1)$ 处的熵项 $- alpha log pi(A_(t + 1) divides S_(t + 1))$）代入第一式（$q_upright("soft")^pi arrow.r v_upright("soft")^pi$ 桥接式），即得软动作价值的复合自递推方程：
+在 @eq-pg-soft-bellman 第一式（$q_upright("soft")^pi arrow.r v_upright("soft")^pi$ 桥接式）中，以后继状态 $S_(t + 1)$ 应用第二式展开 $v_upright("soft")^pi (S_(t + 1))$，并由马尔可夫性（给定 $S_(t + 1)$ 后 $A_(t + 1) tilde.op pi(dot.op divides S_(t + 1))$ 与 $(S_t, A_t, R_(t + 1))$ 条件独立）及全期望公式（#link(<lem-2>)[引理 2]）合并内外层条件期望，得到软动作价值的复合自递推方程：
 $
-  q_upright("soft")^pi (s, a) & = bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [R_(t + 1) \
+  q_upright("soft")^pi (s, a) & = bb(E)_(R_(t + 1), S_(t + 1)) [R_(t + 1) \
+    & quad + gamma bb(E)_(A_(t + 1) tilde.op pi(dot.op divides S_(t + 1))) [#mhlg($q_upright("soft")^pi (S_(t + 1), A_(t + 1))$) - #mhl($alpha log pi (A_(t + 1) divides S_(t + 1))$)] divides S_t = s, A_t = a] \
+  & = bb(E)_(R_(t + 1), S_(t + 1), A_(t + 1)) [R_(t + 1) \
     & quad + gamma (#mhlg($q_upright("soft")^pi (S_(t + 1), A_(t + 1))$) - #mhl($alpha log pi (A_(t + 1) divides S_(t + 1))$)) divides S_t = s, A_t = a] .
 $ <eq-pg-soft-bellman-qq>
 对比第 3 章的标准贝尔曼期望方程（@eq-bellman-exp-vq 至 @eq-bellman-exp-qq）可见，软贝尔曼方程完全保留了“单步即时奖励 + 折扣后继价值”的压缩映射结构，仅在策略层桥接与自递推中额外计入了策略熵修正项 $- alpha log pi$。因此，软贝尔曼算子同样满足 $gamma$-压缩性质，可直接应用#link(<sec-value-estimation>)[第 6 章]的离轨时序差分方法进行迭代求解——这正是 @tab-pg-bellman-boundary 将 SAC 列为显式求解贝尔曼方程代表的原因。在算法实现上，SAC 交替执行基于 @eq-pg-soft-bellman-qq 的双软 Q 网络离轨 TD 更新，以及基于重参数化技巧（Reparameterization Trick）的随机策略梯度上升。
@@ -2749,12 +3258,12 @@ $ <eq-pg-soft-bellman-qq>
 
 #divider()
 
-== 信任域裁剪框架的延伸：\ 大语言模型可验证奖励强化学习（RLVR）算法谱系
+== 大模型 RLVR 算法谱系
 <sec-rlvr-lineage>
 
 #link(<sec-pg-variants>)[第 7.9.1 节]所建立的 PPO 裁剪代理目标（@eq-pg-ppo-clip）不仅在连续控制领域成为标准基线，还在大语言模型（LLM）的后训练阶段得到了广泛继承与深入发展。在面向数学推理与代码生成等任务的可验证奖励强化学习（Reinforcement Learning from Verifiable Rewards, RLVR）中，研究者在 PPO 裁剪代理目标的统一框架下相继提出了 GRPO、DAPO、GSPO 与 DCPO 四代代表性算法。本节从问题设定出发，将这四代算法的演进统一归结为#strong[三个核心设计维度（优势函数估计、信任域比率与裁剪边界、目标函数归一化尺度）]上的系统性改进。
 
-=== 任务建模：自回归词元（Token）序列生成与稀疏末端奖励
+=== 任务建模：自回归序列与稀疏奖励
 
 在将策略梯度应用于自回归大语言模型时，其马尔可夫决策过程建模与#link(<sec-pg-setup>)[第 7.1 节]的标准设定相比具有三项结构性特征：
 
@@ -2769,7 +3278,7 @@ $ <eq-rlvr-seq-prob>
 
 在 $gamma = 1$ 且仅末端存在奖励 $R(x, y)$ 的设定下，任意时刻 $t$ 的真实动作价值仍良定义为从前缀状态 $(x, y_(<t))$ 选择词元 $y_t$ 后的条件期望回报 $q_(pi_bold(theta)) (S_t, A_t) = bb(E)_(y_(>t) tilde.op pi_bold(theta)) [R(x, y) divides x, y_(lt.eq t)]$。然而，由于词表空间庞大，#strong[每条生成轨迹中的长前缀状态 $(x, y_(<t))$ 在单次批次中几乎只被访问一次]：既无法直接对同一中间前缀状态做多次蒙特卡洛树采样求均值，而训练一个与生成模型同等参数规模的独立 Critic 价值网络不仅显存与计算开销高昂，其单样本拟合误差还会直接传递为策略梯度的偏差。这一结构性矛盾构成了 RLVR 算法演进的起点——即如何在#strong[移除独立 Critic 价值网络]的前提下，构造低方差、少偏差的优势估计与稳定的信任域约束。
 
-=== 统一裁剪代理目标与三个核心设计维度
+=== 统一裁剪目标与三个设计维度
 
 上述四代 RLVR 算法共享基于 @eq-pg-ppo-clip 的#strong[裁剪代理目标函数（Clipped Surrogate Objective）]骨架，其一般形式可统一写为对提示分布、组内 $G$ 条采样回复及序列内词元位置的嵌套加权期望：
 $
@@ -2814,7 +3323,7 @@ $ <eq-rlvr-token-ratio>
   caption: [大语言模型 RLVR 四代策略梯度算法在统一裁剪代理目标 @eq-rlvr-shell 下的演进谱系：各代算法围绕优势估计（维度一）、信任域比率与裁剪边界（维度二）及长度归一化尺度（维度三）针对性地解决前代算法的理论局限],
 ) <fig-rlvr-lineage>
 
-=== 第一代：GRPO —— 以组内相对回报基线替代 Critic 价值网络
+=== 第一代：GRPO（组内相对基线）
 
 #strong[核心问题]：在标准 PPO 中，广义优势估计（GAE，@eq-pg-gae）依赖一个通常与策略网络同等参数规模的 Critic 价值网络，在大语言模型训练中带来近一倍的显存与计算负担；同时，由于 RLVR 仅在序列末尾提供稀疏奖励且每个长前缀状态仅被采样一次，Critic 对中间词元价值的拟合存在较大逼近误差，直接降低了策略梯度估计的准确性。
 
@@ -2834,7 +3343,7 @@ $ <eq-rlvr-group-adv>
 3. #strong[长度与难度归一化偏差]：@eq-rlvr-shell 中的序列级归一化因子 $frac(1, |y_i|)$ 使较短回复中的单个词元获得更大的梯度权重（在负优势下倾向于惩罚短回复、诱发回复长度膨胀，在正优势下则稀释长推理链的奖励信号）；同时分母 $sigma_R$ 会放大组内方差极小样本的梯度步幅。
 ]
 
-=== 第二代：DAPO —— 非对称裁剪、词元级归一化与动态采样过滤
+=== 第二代：DAPO（非对称裁剪与动态过滤）
 
 #strong[核心问题]：在长思维链（Long-CoT）推理训练中，GRPO 的对称裁剪上界限制了低概率探索词元的概率提升（引发策略熵过早坍缩），全对或全错提示组导致有效梯度比例持续下降，序列级长度归一化 $frac(1, |y_i|)$ 扭曲了长短回复的权重，且超出最大上下文长度被强制截断的回复带来了虚假的负奖励噪声。
 
@@ -2851,7 +3360,7 @@ $ <eq-rlvr-group-adv>
 
 #strong[统计代价与理论性质]：动态采样虽彻底消除了零梯度组对批次更新的稀释，但丢弃已完成自回归生成的全同组样本意味着需要消耗额外 $3$--$5$ 倍的推理生成算力以填满相同规模的有效训练批次；同时，放宽裁剪上界 $epsilon_upright("high")$ 增大了单步策略分布的最大允许偏移量。
 
-=== 第三代：GSPO —— 从词元级似然比转向长度归一化序列似然比
+=== 第三代：GSPO（序列级似然比）
 
 #strong[核心问题]：在 @eq-rlvr-shell 中，奖励与优势 $hat(A)_i$ 是在#strong[整条序列级别]定义的，而重要性采样比 $rho_(i,t)$ 与裁剪算子却是在#strong[单个词元级别]独立作用的，二者在作用粒度上存在理论错配。这一粒度错配在长序列与混合专家（MoE）模型训练中引发三方面问题：
 - 序列级真实重要性采样比为各词元比率的连乘积 $product_(t=1)^(|y_i|) rho_(i,t)$，单词元裁剪无法直接约束整条序列的对数似然累积漂移；
@@ -2876,7 +3385,7 @@ $ <eq-rlvr-gspo-objective>
 3. #strong[局部极端漂移被序列平均掩盖]：由于 $log s_i$ 是全序列对数比率的均值，序列内极少数低概率词元的剧烈偏移可能被大量高置信度词元的零偏移所平均稀释，从而逃脱序列级阈值的约束。
 ]
 
-=== 第四代：DCPO —— 概率自适应动态裁剪边界与跨步平滑优势估计
+=== 第四代：DCPO（自适应边界与平滑优势）
 
 #strong[核心问题]：在前三代算法中，词元级裁剪边界 $[1 - epsilon_upright("low"), 1 + epsilon_upright("high")]$ 均为与旧策略概率 $q_(i,t) eq.dot pi_(bold(theta)_upright("old")) (y_(i,t) divides x, y_(i,<t))$ 无关的固定常数。然而，相同的比率偏移量在不同基础概率下对应的#strong[实际概率质量变化 $|p - q| = |rho - 1| q$] 相差悬殊：当 $q = 0.9$ 时，比率变动 $0.2$ 意味着概率质量大幅改变 $0.18$；而当 $q = 0.01$（对应高熵推理分支处的探索词元）时，比率变动 $0.28$ 仅允许概率质量微调 $0.0028$。固定常数比率边界因此对低概率探索词元施加了过分严苛的限制，而对高概率词元又相对宽松。
 
@@ -2914,7 +3423,7 @@ $ <eq-rlvr-gspo-objective>
 2. #strong[奇异点截断超参数的引入]：由于 $1 \/ sqrt(q)$ 在 $q arrow.r 0$ 时发散，算法必须依赖人为设定的硬上限阈值 $rho_max$ 来维持有界性，增加了超参数耦合（$epsilon_upright("low"), epsilon_upright("high"), rho_max$）。
 ]
 
-=== 四代 RLVR 算法的理论对比与方法论总结
+=== 四代 RLVR 对比与总结
 
 @tab-rlvr-lineage 按三个核心设计维度对 PPO 与四代 RLVR 算法展开横向比较，随后提炼三点方法论结论。
 
@@ -2948,10 +3457,10 @@ $ <eq-rlvr-gspo-objective>
 // ============================================================
 //  第 8 章：方程结构定性、强化学习算法关联谱系与工程选型
 // ============================================================
-= 方程结构定性、强化学习算法关联谱系与工程选型
+= 算法谱系与工程选型
 <sec-algo-selection>
 
-== 四类递推算子的结构特征与计算复杂度
+== 递推算子结构与复杂度
 <sec-operator-complexity>
 贝尔曼期望方程（#link(<sec-bellman-exp-cond>)[第 3]--#link(<sec-bellman-exp-explicit>)[4 章]）与贝尔曼最优方程（#link(<sec-bellman-opt>)[第 5 章]）共享相同的#strong[环境层转移结构]，二者的结构差异仅在于#strong[策略层算子]是用策略分布加权求和 $sum_a pi(a divides s)$ 还是取贪心最大值 $max_a$。四类递推关系在 MDP 交互图中的算子构成、存储开销与单轮全状态更新复杂度对比见 @tab-operator-complexity。
 
@@ -2999,7 +3508,7 @@ $ <eq-rlvr-gspo-objective>
 
 #divider()
 
-== 贝尔曼方程结合期望估计算法导出强化学习算法的关联谱系
+== 强化学习算法谱系
 <sec-rl-genealogy>
 将贝尔曼期望方程与贝尔曼最优方程、状态价值 $V$ 与动作价值 $Q$ 两类对象，以及#link(<sec-value-estimation>)[第 6 章]的三类期望估计方法（不动点迭代、蒙特卡洛样本均值、Robbins-Monro 随机近似）组合，再配合广义策略迭代（Generalized Policy Iteration, GPI）与参数化函数近似，可得到从表格型方法到深度强化学习（Deep RL）的主要算法。各估计方法结合贝尔曼期望 / 最优方程导出的状态价值与动作价值算法见 @fig-rl-genealogy，对应的更新公式见 @tab-all-value-estimators。图中最下一层是#link(<sec-policy-gradient>)[第 7 章]的策略梯度范式：它不再以贝尔曼不动点方程为最终求解对象，而是直接对期望回报性能目标求导，贝尔曼方程仅以“优势函数定义 + Critic 辅助价值估计”的形式进入梯度估计（唯一的显式结合特例是求解软贝尔曼期望方程的 SAC）。
 
@@ -3073,7 +3582,7 @@ $ <eq-rlvr-gspo-objective>
 
 #divider()
 
-== 工程算法选型与非马尔可夫状态修复建议
+== 工程选型与非马尔可夫处理
 <sec-engineering-guidelines>
 在实际系统建模与强化学习工程实现中，应根据#strong[环境模型是否已知]、#strong[任务分幕特性与偏差-方差权衡]、#strong[状态-动作空间规模]及#strong[状态马尔可夫性假设是否成立]选择对应的方程形式与求解方案：
 
