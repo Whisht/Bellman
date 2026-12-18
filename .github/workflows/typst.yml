@@ -4,7 +4,13 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: [main.typ, .github/workflows/typst.yml]
+    paths:
+      - main.typ
+      - scripts/**
+      - tests/**
+      - README.md
+      - .gitignore
+      - .github/workflows/typst.yml
   pull_request:
   workflow_dispatch:
 
@@ -25,8 +31,11 @@ jobs:
       - name: Set up Typst
         uses: typst-community/setup-typst@v5
 
-      - name: Compile main.typ
-        run: typst compile main.typ bellman-notes.pdf
+      - name: Run linter unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Validate source, AST invariants, and compile PDF
+        run: python3 scripts/check.py --pdf-out bellman-notes.pdf
 
       - name: Upload PDF
         uses: actions/upload-artifact@v7

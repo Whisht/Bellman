@@ -31,11 +31,13 @@
 ```bash
 typst compile main.typ bellman-notes.pdf
 
+# 运行架构、记号、排版与编译校验（含单元测试）
+python3 scripts/check.py
+python3 -m unittest discover -s tests -v
+
 # 边改边预览
 typst watch main.typ bellman-notes.pdf
 ```
-
-仓库中的 `typst` 是 macOS 可执行文件，也可以直接用 `./typst compile main.typ bellman-notes.pdf`。
 
 ### 字体
 
